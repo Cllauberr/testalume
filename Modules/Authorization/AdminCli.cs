@@ -7,7 +7,7 @@ namespace api_rest.Modules.Authorization;
 
 /// <summary>
 /// Comandos administrativos, executados por quem tem acesso ao servidor:
-/// <c>dotnet run -- admin grant-role|revoke-role|grant-permission|reset-mfa ...</c>
+/// <c>dotnet run -- admin grant-role|revoke-role|grant-permission|revoke-permission|reset-mfa ...</c>
 /// </summary>
 public static class AdminCli
 {
@@ -15,6 +15,7 @@ public static class AdminCli
         admin grant-role <email> <role> <module|global> <justification>
         admin revoke-role <email> <role> <module|global> <justification>
         admin grant-permission <email> <permission> <module> <justification>
+        admin revoke-permission <email> <permission> <module> <justification>
         admin reset-mfa <email> <justification>
         """;
 
@@ -39,6 +40,9 @@ public static class AdminCli
                     break;
                 case ["grant-permission", var email, var permission, var module, var reason]:
                     await grants.GrantPermissionAsync(email, permission, module, reason);
+                    break;
+                case ["revoke-permission", var email, var permission, var module, var reason]:
+                    await grants.RevokePermissionAsync(email, permission, module, reason);
                     break;
                 case ["reset-mfa", var email, var reason]:
                     await ResetMfaAsync(scope.ServiceProvider, email, reason);

@@ -43,9 +43,11 @@ public sealed class AccessService(TestalumeDbContext context) : IAccessService
             .Where(a => context.RolePermissions.Any(rp => rp.Role == a.Role && rp.Permission == permission))
             .Select(a => a.ModuleKey)
             .ToListAsync(cancellationToken);
+        // A concessão individual depende do papel de EditorialAdmin no mesmo módulo.
         var fromGrants = await context.ScopedPermissionAssignments
             .AsNoTracking()
             .Where(a => a.UserId == userId && a.RevokedAt == null && a.Permission == permission)
+            .Where(a => assignments.Any(r => r.Role == Roles.EditorialAdmin && r.ModuleKey == a.ModuleKey))
             .Select(a => (string?)a.ModuleKey)
             .ToListAsync(cancellationToken);
 

@@ -203,6 +203,113 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await DecideAsync(team.Reviewer, submission, "approve").EnsureStatusAsync(HttpStatusCode.Conflict);
     }
 
+    private async Task<List<string>> PermissionAuditAsync(string email)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        return await context.AdministrativeAuditEvents
+            .Where(e => e.Action.StartsWith("permission.") && context.Users.Any(u => u.Id == e.TargetUserId && u.Email == email))
+            .OrderBy(e => e.CreatedAt)
+            .Select(e => e.Action + " " + e.Details)
+            .ToListAsync();
+    }
+
+    // Grava direto no banco o que os comandos recusam: outro módulo e concessões anteriores à regra.
+    private async Task<Guid> SeedAssignmentAsync(string email, Func<Guid, object> assignment)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var userId = await context.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+        context.Add(assignment(userId));
+        await context.SaveChangesAsync();
+        return userId;
+    }
+
+    private static ScopedRoleAssignment EditorialAdminElsewhere(Guid userId) => new()
+    {
+        UserId = userId,
+        Role = Roles.EditorialAdmin,
+        ModuleKey = "another-module",
+        GrantedAt = DateTimeOffset.UtcNow,
+        Justification = "integration test"
+    };
+
+    [Fact]
+    public async Task Individual_permission_can_be_revoked_and_is_audited()
+    {
+        var team = await CreateTeamAsync();
+        var submission = await SubmitAsync(team, await CreateDraftAsync(team));
+        var email = team.Admin.Email;
+        await factory.GrantAsync(g => g.GrantPermissionAsync(email, Permissions.ReviewApprove, Module, "exception"));
+        await factory.GrantAsync(g => g.GrantPermissionAsync(email, Permissions.ReviewApprove, Module, "repeated"));
+
+        Assert.True(await AdminCli.TryRunAsync(
+            factory.Services, ["admin", "revoke-permission", email, Permissions.ReviewApprove, Module, "ended"]));
+        await factory.GrantAsync(g => g.RevokePermissionAsync(email, Permissions.ReviewApprove, Module, "nothing left"));
+
+        await DecideAsync(team.Admin, submission, "approve").EnsureStatusAsync(HttpStatusCode.Forbidden);
+        Assert.Equal(
+            [$"permission.grant review.approve {Module}: exception", $"permission.revoke review.approve {Module}: ended"],
+            await PermissionAuditAsync(email));
+    }
+
+    [Fact]
+    public async Task Individual_permission_requires_editorial_admin_in_the_same_module()
+    {
+        var reviewer = await factory.CreateUserAsync((Roles.Reviewer, Module), (Roles.PlatformAdmin, null));
+        var otherModule = await factory.CreateUserAsync();
+        await SeedAssignmentAsync(otherModule.Email, EditorialAdminElsewhere);
+        var former = await factory.CreateUserAsync((Roles.EditorialAdmin, Module));
+        await factory.GrantAsync(g => g.RevokeRoleAsync(former.Email, Roles.EditorialAdmin, Module, "left"));
+
+        foreach (var user in new[] { reviewer, otherModule, former })
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => factory.GrantAsync(
+                g => g.GrantPermissionAsync(user.Email, Permissions.AppealDecide, Module, "not an editorial admin")));
+            Assert.Empty(await PermissionAuditAsync(user.Email));
+        }
+    }
+
+    [Fact]
+    public async Task Individual_permission_ends_with_the_editorial_admin_role()
+    {
+        var team = await CreateTeamAsync();
+        var submission = await SubmitAsync(team, await CreateDraftAsync(team));
+        var email = team.Admin.Email;
+        await factory.GrantAsync(g => g.GrantPermissionAsync(email, Permissions.ReviewApprove, Module, "exception"));
+
+        await factory.GrantAsync(g => g.RevokeRoleAsync(email, Roles.EditorialAdmin, Module, "left"));
+        // Devolver o papel não devolve a permissão.
+        await factory.GrantAsync(g => g.GrantRoleAsync(email, Roles.EditorialAdmin, Module, "back"));
+
+        await DecideAsync(team.Admin, submission, "approve").EnsureStatusAsync(HttpStatusCode.Forbidden);
+        Assert.Equal($"permission.revoke review.approve {Module}: left", (await PermissionAuditAsync(email))[^1]);
+    }
+
+    [Fact]
+    public async Task Older_individual_permission_without_the_role_has_no_effect()
+    {
+        var user = await factory.CreateUserAsync();
+        await SeedAssignmentAsync(user.Email, EditorialAdminElsewhere);
+        var userId = await SeedAssignmentAsync(user.Email, id => new ScopedPermissionAssignment
+        {
+            UserId = id,
+            Permission = Permissions.AppealDecide,
+            ModuleKey = Module,
+            GrantedAt = DateTimeOffset.UtcNow,
+            Justification = "granted before the rule"
+        });
+        using var scope = factory.Services.CreateScope();
+        var access = scope.ServiceProvider.GetRequiredService<IAccessService>();
+        Task<ModuleScope> ScopeAsync() => access.ScopeAsync(new Actor(userId, true), Permissions.AppealDecide, default);
+
+        Assert.False((await ScopeAsync()).Any);
+
+        await factory.GrantAsync(g => g.GrantRoleAsync(user.Email, Roles.EditorialAdmin, Module, "now an editor"));
+        Assert.Equal([Module], (await ScopeAsync()).Modules);
+        Assert.False((await access.ScopeAsync(new Actor(userId, false), Permissions.AppealDecide, default)).Any);
+    }
+
     [Fact]
     public async Task External_content_needs_a_source_and_feedback_reaches_the_author()
     {
