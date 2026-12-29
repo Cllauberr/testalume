@@ -86,11 +86,11 @@ Encontradas na revisão de R-02. Entram logo após R-03, antes de mover pastas. 
 | R-08 | Fazer o bloqueio por tentativas valer em paralelo | R-03 | Após tentativas erradas simultâneas acima do limite, a senha certa é recusada | F |
 | R-09 | Impedir que uma apelação antiga rebaixe o conteúdo público | R-03 | Responde 409 quando já há versão publicada mais nova | F |
 | R-13 | Entradas inválidas e acesso: `null` em `sources`, caractere nulo e recurso em categoria oculta | R-03 | 400 nos dois primeiros; 404 no último. Também: conexão vazia impede a inicialização e o 405 não sai como `internal_error` | F |
-| R-14 | Controle de edição simultânea em categorias | R-11 | A segunda gravação concorrente recebe 412 | P |
+| R-14 | Controle de edição simultânea em categorias | R-11 | A segunda gravação concorrente recebe 412 | F |
 | R-15 | Permissão individual: comando para revogar e concessão só a `EditorialAdmin` do módulo | R-04 | Revoga e audita; conta sem o papel é recusada, e perder o papel encerra a permissão. Também: redefinir a senha sempre desbloqueia a conta, mesmo com erro simultâneo, e conta bloqueada não recebe "código inválido" | F |
 | R-16 | Contrato: campos opcionais que podem vir `null`, com teste que compare os esquemas | R-03 | O teste falha se API e contrato divergirem | F |
 | R-17 | Limite de uso por usuário e sessões da interface fora da memória | MVP | Decidir junto com a hospedagem | P |
-| R-18 | Conceder `EditorialAdmin` encerra permissões individuais antigas do módulo; completar em `contracts/README.md` a lista do que não é comparado | R-11 | Uma concessão antiga não volta a valer com o papel novo | P |
+| R-18 | Conceder `EditorialAdmin` encerra permissões individuais antigas do módulo; completar em `contracts/README.md` a lista do que não é comparado | R-11 | Uma concessão antiga não volta a valer com o papel novo | F |
 
 ### Etapa 2: arrumar o núcleo
 
@@ -132,7 +132,7 @@ R-11 vem antes de qualquer módulo novo: depois dele, a correção fica mais car
 
 ## Segurança
 
-- A chave JWT antiga está no histórico público. R-03 remove o login que a usa. Até lá, qualquer lugar que rode a API antiga precisa de chave nova.
+- A chave JWT antiga está no histórico público e não pode ser reutilizada. O login que a usava saiu em R-03.
 - As senhas padrão antigas também estão no histórico e não podem ser reutilizadas.
 - A versão da tag R-01 só deve rodar localmente e com chave nova.
 

@@ -56,6 +56,7 @@ Os papéis administrativos são `EditorialAdmin` e `PlatformAdmin`. Nenhum papel
 | Arquivar e restaurar | Justificativa |
 | Bloquear | Justificativa e referência do incidente. Desbloquear exige só a referência e volta à disponibilidade anterior |
 | Ver categorias ocultas | `taxonomy.manage` |
+| Editar categoria | `etag` atual em `If-Match`; a categoria-pai é do mesmo módulo e não forma ciclo, mesmo com edições simultâneas |
 
 ## Comandos administrativos
 
@@ -72,7 +73,8 @@ dotnet run -- admin reset-mfa <email> "<justificativa>"
 - `Member` não pode ser concedido por comando. `PlatformAdmin` é sempre `global`; os demais exigem módulo.
 - `grant-permission` e `revoke-permission` aceitam só as quatro permissões marcadas como "Individual". Conceder exige `EditorialAdmin` ativo no módulo; repetir uma concessão ativa não faz nada.
 - Revogar `EditorialAdmin` revoga também as permissões individuais do módulo. Devolver o papel não as devolve.
-- Concessões anteriores a esta regra, feitas a quem não é `EditorialAdmin`, continuam registradas, mas sem efeito. Se a pessoa for receber o papel, revogue-as antes, ou elas passam a valer.
+- Concessões anteriores a esta regra, feitas a quem não é `EditorialAdmin`, não têm efeito. Conceder o papel as encerra e audita na mesma gravação; o que ainda for necessário precisa ser concedido de novo.
+- Comandos simultâneos de papel ou permissão para a mesma pessoa rodam um de cada vez.
 - O último `PlatformAdmin` não pode ser revogado.
 
 ## Divergências

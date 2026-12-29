@@ -2,7 +2,16 @@
 
 [`testalume-api-v1.draft.yaml`](testalume-api-v1.draft.yaml) é a única fonte do contrato da API. Está implementado; "draft" indica que os esquemas ainda não tiveram revisão formal.
 
-Para mudar o HTTP: altere este arquivo, depois a API, depois rode `npm run types` em `frontend/`. Um teste compara com o contrato as rotas, os parâmetros, os corpos e as respostas de sucesso da API, campo a campo; limites de tamanho e respostas de erro ainda não são comparados. O CI falha se os tipos da interface estiverem desatualizados.
+Para mudar o HTTP: altere este arquivo, depois a API, depois rode `npm run types` em `frontend/`. Um teste compara com o contrato as rotas, os parâmetros, os corpos e as respostas de sucesso da API, campo a campo. O CI falha se os tipos da interface estiverem desatualizados.
+
+O teste **não** compara; confira à mão ao mudar:
+
+- limites de tamanho e de valor (`minLength`, `maxLength`, `minItems`, `maxItems`, `minimum`, `maximum`);
+- `pattern` e `default`;
+- `additionalProperties: false`, ou seja, a recusa de campos desconhecidos;
+- cabeçalhos de resposta, como `ETag` e `Location`;
+- `security`: quais rotas dispensam identidade;
+- respostas de erro: quais status cada rota pode devolver e o corpo deles.
 
 ```powershell
 npx.cmd --yes @redocly/cli lint contracts\testalume-api-v1.draft.yaml
