@@ -1,6 +1,6 @@
 # Autorização
 
-Papéis e permissões vigentes, conferidos em `Modules/Authorization` e nos serviços em 29/12/2026. As regras pretendidas estão no [ADR-009](decisoes/ADR-009-autorizacao.md); onde o código difere, veja [Divergências](#divergências).
+Papéis e permissões vigentes, conferidos em `backend/src/Testalume.Api/Modules/Authorization` e nos serviços em 29/12/2026. As regras pretendidas estão no [ADR-009](decisoes/ADR-009-autorizacao.md); onde o código difere, veja [Divergências](#divergências).
 
 ## Como a API decide
 
@@ -59,7 +59,7 @@ Os papéis administrativos são `EditorialAdmin` e `PlatformAdmin`. Nenhum papel
 
 ## Comandos administrativos
 
-Executados por quem tem acesso ao servidor. A justificativa é obrigatória e tudo fica em `AdministrativeAuditEvents`.
+Executados em `backend/src/Testalume.Api`, por quem tem acesso ao servidor. A justificativa é obrigatória e tudo fica em `AdministrativeAuditEvents`.
 
 ```powershell
 dotnet run -- admin grant-role <email> <papel> <módulo|global> "<justificativa>"

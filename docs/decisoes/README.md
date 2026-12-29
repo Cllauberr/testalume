@@ -7,7 +7,7 @@ Cada ADR registra uma escolha, o motivo e o que ela impede. As decisões D-01 a 
 | [001](ADR-001-separacao-api-interface.md) | API e interface separadas, ligadas por contrato HTTP | Em vigor; divisão interna definida por D-03 |
 | [002](ADR-002-interface-nextjs.md) | Interface em Next.js, que guarda a sessão no servidor | Em vigor; confirmada por D-02. Inclui o antigo ADR-007 |
 | [003](ADR-003-nome-testalume.md) | Nome TESTALUME | Provisória; ver D-04 |
-| [004](ADR-004-monorepo.md) | Um repositório, aplicações independentes | Em vigor; faltam R-05 e R-06 |
+| [004](ADR-004-monorepo.md) | Um repositório, aplicações independentes | Em vigor |
 | [005](ADR-005-dotnet-10.md) | .NET 10 no MVP | Em vigor |
 | [006](ADR-006-postgresql.md) | PostgreSQL como único banco | Em vigor |
 | 007 | Unido ao ADR-002 | Encerrada |

@@ -1,6 +1,6 @@
 # ADR-004: Um repositório, aplicações independentes
 
-**Situação:** em vigor. **Data:** 17/12/2026. Faltam as pastas `backend/` e `frontend/` (R-05) e o CI por parte alterada (R-06).
+**Situação:** em vigor. **Data:** 17/12/2026.
 
 ## Decisão
 

@@ -6,7 +6,7 @@ Como o sistema é hoje, conferido no código em 29/12/2026. O que ainda não exi
 
 ```mermaid
 flowchart LR
-    N[Navegador] -->|cookie de sessão| W["Interface Next.js<br/>web/"]
+    N[Navegador] -->|cookie de sessão| W["Interface Next.js<br/>frontend/"]
     W -->|HTTP e token de acesso| API
 
     subgraph API["API .NET 10: um processo"]
@@ -21,7 +21,7 @@ flowchart LR
     ID --> DB[("PostgreSQL")]
     AU --> DB
     LI --> DB
-    ID -.->|e-mail simulado| F[".local/emails"]
+    ID -.->|e-mail simulado| F["arquivos em .local/emails"]
     C["contracts/<br/>OpenAPI"] -.->|gera os tipos| W
     C -.->|teste compara rotas e esquemas| API
 ```
@@ -30,18 +30,30 @@ flowchart LR
 
 | Pasta | Conteúdo |
 | --- | --- |
+| `backend/src/Testalume.Api/` | Projeto da API; contém `Modules`, `Infrastructure` e `Migrations` |
 | `Modules/Identity` | Cadastro, confirmação de e-mail, senha, sessão e TOTP |
 | `Modules/Authorization` | Papéis, permissões, concessões e comandos administrativos |
 | `Modules/Library` | TestCase Library: categorias, versões, revisão, apelação, disponibilidade e leitura pública |
 | `Infrastructure/Api` | Erros, paginação, JSON estrito e limite de corpo |
 | `Infrastructure/Persistence`, `Migrations/` | `TestalumeDbContext`, mapeamentos e migrations |
-| `web/` | Telas e sessão do navegador |
+| `backend/tests/` | Testes unitários, de integração e de navegador |
+| `frontend/` | Telas e sessão do navegador |
 | `contracts/` | Contrato HTTP |
-| `tests/` | Testes unitários, de integração e de navegador |
 
-Tudo compila em um projeto, `api_rest.csproj`. Os controllers chamam serviços, que usam o `DbContext` diretamente, sem camada de repositório.
+A API compila em um projeto, `api_rest.csproj`, reunido aos testes em `backend/api_rest.sln`. Em desenvolvimento, os e-mails simulados ficam em `backend/src/Testalume.Api/.local/emails`. Os controllers chamam serviços, que usam o `DbContext` diretamente, sem camada de repositório.
 
-**Plano:** pastas `backend/` e `frontend/` (R-05), nomes `Testalume.*` (R-10) e testes que impeçam o núcleo de depender de um módulo (R-12).
+**Plano:** nomes `Testalume.*` (R-10) e testes que impeçam o núcleo de depender de um módulo (R-12).
+
+## O que o CI roda
+
+| Mudança | API | Interface | Navegador |
+| --- | --- | --- | --- |
+| `backend/`, `global.json` | sim | não | sim |
+| `frontend/` | não | sim | sim |
+| `contracts/`, `.github/` ou outro caminho | sim | sim | sim |
+| Só `docs/` ou `README.md` | não | não | não |
+
+A branch inteira é comparada com a `main`; na `main`, só o que o push trouxe. A regra está em `.github/scripts/partes-alteradas.sh`.
 
 ## Modelo de dados
 
