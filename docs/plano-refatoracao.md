@@ -1,6 +1,6 @@
 # Plano de refatoração do TESTALUME
 
-Atualizado em 29/12/2026. Este é o ponto de partida: diz o que existe, o que sai, o que falta e em que ordem. Onde divergir de `docs/QA-Atlas`, vale este plano.
+Atualizado em 29/12/2026. Este é o ponto de partida: diz o que existe, o que sai, o que falta e em que ordem.
 
 ## Objetivo
 
@@ -74,7 +74,7 @@ Cada tarefa é uma branch pequena. **P** pendente, **A** em andamento, **F** fei
 | R-01 | Criar a tag `catalogo-livros-final` em `d586681` e enviá-la | D-01 | O catálogo sobe a partir da tag | F |
 | R-02 | Levar a integração atual para a `main` | R-01 | Revisada, `main` com CI verde | F |
 | R-03 | Remover o código antigo, o SQLite e a opção `Testalume:Enabled` | R-02 | Sem classe, pacote, configuração ou teste antigo; testes novos passam; `Testalume.IntegrationTests` incluído na solução | F |
-| R-04 | Enxugar a documentação | R-03 | Ver "Documentação" | P |
+| R-04 | Enxugar a documentação | R-03 | Documentos atuais, sem repetição nem link quebrado | F |
 | R-05 | Mover para `backend/` e `frontend/` | R-03 | Só movimentação e ajuste de caminhos; CI verde | P |
 | R-06 | Separar o CI por parte alterada | R-05 | Mudança só na interface não roda a suíte da API; mudança em `contracts/` roda as duas | P |
 
@@ -86,12 +86,12 @@ Encontradas na revisão de R-02. Entram logo após R-03, antes de mover pastas. 
 
 | ID | Tarefa | Depende | Pronto quando | |
 | --- | --- | --- | --- | --- |
-| R-07 | Impedir reuso do código do segundo fator | R-03 | Só seis dígitos são aceitos, e um código usado é recusado em qualquer formato e em paralelo | A |
-| R-08 | Fazer o bloqueio por tentativas valer em paralelo | R-03 | Após tentativas erradas simultâneas acima do limite, a senha certa é recusada | A |
-| R-09 | Impedir que uma apelação antiga rebaixe o conteúdo público | R-03 | Responde 409 quando já há versão publicada mais nova | A |
-| R-13 | Entradas inválidas e acesso: `null` em `sources`, caractere nulo e recurso em categoria oculta | R-03 | 400 nos dois primeiros; 404 no último. Também: conexão vazia impede a inicialização e o 405 não sai como `internal_error` | A |
+| R-07 | Impedir reuso do código do segundo fator | R-03 | Só seis dígitos são aceitos, e um código usado é recusado em qualquer formato e em paralelo | F |
+| R-08 | Fazer o bloqueio por tentativas valer em paralelo | R-03 | Após tentativas erradas simultâneas acima do limite, a senha certa é recusada | F |
+| R-09 | Impedir que uma apelação antiga rebaixe o conteúdo público | R-03 | Responde 409 quando já há versão publicada mais nova | F |
+| R-13 | Entradas inválidas e acesso: `null` em `sources`, caractere nulo e recurso em categoria oculta | R-03 | 400 nos dois primeiros; 404 no último. Também: conexão vazia impede a inicialização e o 405 não sai como `internal_error` | F |
 | R-14 | Controle de edição simultânea em categorias | R-11 | A segunda gravação concorrente recebe 412 | P |
-| R-15 | Comando para revogar permissão individual | R-03 | Revoga e registra na auditoria | P |
+| R-15 | Permissão individual: comando para revogar e concessão só a `EditorialAdmin` do módulo | R-04 | Revoga e audita; conta sem o papel é recusada, e perder o papel encerra a permissão. Também: redefinir a senha sempre desbloqueia a conta, mesmo com erro simultâneo, e conta bloqueada não recebe "código inválido" | P |
 | R-16 | Contrato: campos opcionais que podem vir `null`, com teste que compare os esquemas | R-03 | O teste falha se API e contrato divergirem | P |
 | R-17 | Limite de uso por usuário e sessões da interface fora da memória | MVP | Decidir junto com a hospedagem | P |
 
@@ -141,18 +141,16 @@ R-11 vem antes de qualquer módulo novo: depois dele, a correção fica mais car
 
 ## Documentação
 
-`docs/QA-Atlas` tem cerca de 200 KB e partes vencidas: `pending-decisions.md`, por exemplo, ainda descreve React 17 e a chave no arquivo de configuração. R-04 deixa:
-
-| Fica | Conteúdo |
+| Onde | Conteúdo |
 | --- | --- |
 | `README.md` | O que é, como rodar e como testar |
-| `docs/plano-refatoracao.md` | Este plano |
-| `docs/arquitetura.md` | Como o sistema é hoje, com um diagrama |
-| `docs/decisoes/` | Os ADRs, com ADR-002 e ADR-007 unidos |
+| `docs/visao-produto.md` | A ideia e os dez módulos |
+| `docs/arquitetura.md` | Como o sistema é hoje |
 | `docs/autorizacao.md` | Papéis e permissões vigentes |
-| `contracts/*.yaml` | Única fonte do contrato; `Contrato-REST-OpenAPI.md` sai |
+| `docs/decisoes/` | ADRs e decisões pendentes |
+| `contracts/*.yaml` | Única fonte do contrato |
 
-Inventários, propostas e estratégias da fase inicial saem da pasta e continuam acessíveis pela tag. Antes de remover cada um, conferir se há decisão válida que só exista nele.
+Os documentos da fase inicial continuam acessíveis pela tag `catalogo-livros-final`.
 
 ## Riscos
 

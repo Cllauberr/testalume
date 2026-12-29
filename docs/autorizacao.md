@@ -50,9 +50,9 @@ Os papéis administrativos são `EditorialAdmin` e `PlatformAdmin`. Nenhum papel
 | Ler versão não pública | Autor com `resource.read.draft`; ou `review.queue.read`, desde que não seja `Draft` |
 | Criar nova versão | Já ser autor de alguma versão, recurso `Active` e nenhuma versão aberta |
 | Editar e enviar | Ser autor da versão, estado `Draft` e `ETag` atual. Enviar exige também recurso `Active` e fonte, se o conteúdo for externo |
-| Decidir revisão | Ver a fila do módulo, estado `InReview`, não ser autor, não ter enviado e não ter rejeitado antes a mesma submissão. Aprovar exige recurso `Active` |
+| Decidir revisão | Ver a fila do módulo, estado `InReview`, não ser autor, não ter enviado e não ter rejeitado antes a mesma submissão. Aprovar exige recurso `Active` e nenhuma versão publicada mais nova |
 | Abrir apelação | Não exige permissão: basta ser autor da versão, ou quem a enviou no caso de rejeição, em até 30 dias |
-| Decidir apelação | Não ser quem decidiu, quem apelou nem autor |
+| Decidir apelação | Não ser quem decidiu, quem apelou nem autor. Aceitar exige que não haja versão publicada mais nova |
 | Arquivar e restaurar | Justificativa |
 | Bloquear | Justificativa e referência do incidente. Desbloquear exige só a referência e volta à disponibilidade anterior |
 | Ver categorias ocultas | `taxonomy.manage` |
@@ -80,11 +80,10 @@ Regra e código discordam nos pontos abaixo. Nenhum lado foi escolhido aqui; a d
 | --- | --- | --- |
 | Concessão de papéis | `EditorialAdmin` concede em seus módulos; ninguém concede a si mesmo | Só por comando. O registro guarda o usuário do sistema operacional, então não há como impedir a autoconcessão |
 | Redefinir segundo fator | Exige outro `PlatformAdmin` ou dupla verificação, sem desproteger o último | Uma pessoa com acesso ao servidor faz sozinha, inclusive para o último |
-| Permissão individual | Prevista para `EditorialAdmin` | Aceita qualquer conta confirmada, inclusive `PlatformAdmin`. Contas sem papel administrativo a usam sem segundo fator |
+| Permissão individual | Prevista para `EditorialAdmin` | Aceita qualquer conta confirmada, inclusive `PlatformAdmin`. Contas sem papel administrativo a usam sem segundo fator (R-15) |
 | Revogar permissão individual | Toda concessão pode ser revogada | Não há comando (R-15) |
 | Leitura por `EditorialAdmin` | Lê rascunhos do módulo | Só vê versões já enviadas |
 | Permissão para ler submissão | O contrato cita `resource.read.draft` para revisores | O serviço exige `review.queue.read`. Hoje dá no mesmo, porque os papéis têm as duas |
-| Recurso em categoria oculta | O que não é público responde `404` | Algumas operações respondem `403` e revelam que ele existe (R-13) |
 | Arquivamento contestado durante bloqueio | Restaura só se não houver bloqueio | Aceitar a apelação deixa a volta a `Active` marcada para quando o bloqueio acabar |
 
 Previstos e ainda inexistentes: escopo por recurso, atribuição de revisor, inspeção de rascunho em incidente, convite de coautor, consulta à auditoria pela API e permissões de `Member` (favoritos, coleções e avisos).

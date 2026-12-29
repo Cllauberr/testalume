@@ -29,7 +29,7 @@ Entraram no código como ponto de partida, sem aprovação explícita:
 - **Hospedagem, região e teto de custo.** Candidato estudado, não escolhido: Azure App Service (Linux), PostgreSQL Flexible Server e Key Vault. Confirmar serviços e preço na região antes de decidir.
 - **E-mail:** provedor real. Hoje o envio é simulado e a API só inicia em `Development`.
 - **Sessões e limites:** onde guardar as sessões da interface e as chaves de proteção de dados, e como limitar por usuário (R-17).
-- **Recuperação de emergência do segundo fator:** quem aprova e como se comprova.
+- **Comandos administrativos:** aceito por ora que quem tem acesso ao servidor redefina o segundo fator e conceda papéis sozinho, porque já alcança o banco. Definir quem aprova e como se comprova.
 - **Backup:** frequência, retenção, responsável, perda de dados e tempo de parada aceitáveis.
 - **Fila editorial:** prazo esperado para uma revisão e para uma apelação.
 

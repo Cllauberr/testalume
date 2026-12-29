@@ -72,6 +72,7 @@ A busca pública procura o texto no título e no resumo, com filtros de módulo,
 - O token de acesso dura até 15 minutos. O de renovação é trocado a cada uso; repetir um já usado encerra a sessão, que dura no máximo 8 horas.
 - A API confere a sessão no banco a cada requisição, então encerrar uma sessão vale na hora.
 - Redefinir a senha encerra todas as sessões. Ativar o segundo fator encerra as demais e mantém a atual.
+- Um código TOTP usado não vale de novo, nem os anteriores a ele. Os erros de senha e de segundo fator são contados pelo banco, e o bloqueio vale também para tentativas simultâneas.
 - A chave TOTP fica cifrada no banco. Dos códigos de recuperação e tokens, só o hash.
 - Rotas anônimas de identidade aceitam 20 chamadas por minuto por IP. Como a interface chama a API pelo servidor, seus usuários dividem esse limite.
 
