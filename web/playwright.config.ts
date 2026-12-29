@@ -2,13 +2,9 @@ import { defineConfig } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 
 const database = process.env.TESTALUME_TEST_DATABASE_CONNECTIONSTRING;
-const legacyDatabase = process.env.TESTALUME_TEST_LEGACY_CONNECTIONSTRING;
 const emailDirectory = process.env.TESTALUME_TEST_EMAIL_DIRECTORY;
 if (!database || !/Database=testalume_e2e_[a-f0-9]{32}(?:;|$)/i.test(database)) {
   throw new Error("Use um banco temporário exclusivo com nome testalume_e2e_<32 hex>.");
-}
-if (!legacyDatabase || !/^Data Source=.+testalume_e2e_[a-f0-9]{32}\.db$/i.test(legacyDatabase)) {
-  throw new Error("Use um arquivo SQLite temporário exclusivo para o teste.");
 }
 if (!emailDirectory || !/testalume_e2e_[a-f0-9]{32}$/i.test(emailDirectory)) {
   throw new Error("Use um diretório de e-mails temporário exclusivo para o teste.");
@@ -16,10 +12,7 @@ if (!emailDirectory || !/testalume_e2e_[a-f0-9]{32}$/i.test(emailDirectory)) {
 
 export const apiEnvironment = {
   ASPNETCORE_ENVIRONMENT: "Development",
-  Testalume__Enabled: "true",
   ConnectionStrings__Testalume: database,
-  ConnectionStrings__DefaultConnection: legacyDatabase,
-  SecurityKey: randomBytes(48).toString("base64"),
   Testalume__Jwt__SecurityKey: randomBytes(48).toString("base64"),
   Testalume__DevelopmentEmailDirectory: emailDirectory,
   RateLimiting__IdentityPerMinute: "1000",

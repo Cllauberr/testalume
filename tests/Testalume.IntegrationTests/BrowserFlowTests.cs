@@ -35,8 +35,6 @@ public sealed class BrowserFlowTests(ApiFactory factory)
                 start.ArgumentList.Add(argument);
 
             start.Environment["TESTALUME_TEST_DATABASE_CONNECTIONSTRING"] = factory.ConnectionString;
-            start.Environment["TESTALUME_TEST_LEGACY_CONNECTIONSTRING"] =
-                $"Data Source={Path.Combine(directory, name + ".db")}";
             start.Environment["TESTALUME_TEST_EMAIL_DIRECTORY"] = Path.Combine(directory, name);
 
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Failed to start browser tests.");

@@ -18,4 +18,47 @@ public sealed class ApiConventionTests(ApiFactory factory)
         Assert.Equal("not_found", problem.GetProperty("code").GetString());
         Assert.False(string.IsNullOrWhiteSpace(problem.GetProperty("traceId").GetString()));
     }
+
+    [Fact]
+    public async Task Validation_errors_use_the_json_field_names()
+    {
+        var response = await factory.CreateClient()
+            .PostAsJsonAsync("/api/v1/identity/registrations", new { email = "invalid" })
+            .EnsureStatusAsync(HttpStatusCode.BadRequest);
+
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = await response.ReadJsonAsync();
+        Assert.Equal("validation_error", problem.GetProperty("code").GetString());
+        Assert.True(problem.GetProperty("errors").TryGetProperty("email", out _));
+    }
+
+    [Fact]
+    public async Task Json_errors_do_not_expose_internal_types()
+    {
+        var response = await factory.CreateClient()
+            .PostAsJsonAsync("/api/v1/identity/registrations", new { email = "a@example.test", extra = true })
+            .EnsureStatusAsync(HttpStatusCode.BadRequest);
+
+        Assert.DoesNotContain("api_rest", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("/api/Category")]
+    [InlineData("/api/Product")]
+    [InlineData("/api/Authentication/login")]
+    public async Task Book_catalog_routes_no_longer_exist(string path)
+    {
+        await factory.CreateClient().GetAsync(path).EnsureStatusAsync(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Swagger_describes_only_the_testalume_api()
+    {
+        var document = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
+
+        Assert.Equal("TESTALUME API", document.GetProperty("info").GetProperty("title").GetString());
+        Assert.All(document.GetProperty("paths").EnumerateObject(), path => Assert.StartsWith("/api/v1/", path.Name));
+        var scheme = Assert.Single(document.GetProperty("components").GetProperty("securitySchemes").EnumerateObject());
+        Assert.Equal("bearer", scheme.Value.GetProperty("scheme").GetString());
+    }
 }

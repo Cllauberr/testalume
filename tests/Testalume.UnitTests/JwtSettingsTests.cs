@@ -14,6 +14,6 @@ public sealed class JwtSettingsTests
 
         var exception = Assert.Throws<InvalidOperationException>(() => new JwtSettings(configuration));
 
-        Assert.Equal("SecurityKey must contain at least 32 bytes.", exception.Message);
+        Assert.Equal("Testalume:Jwt:SecurityKey must contain at least 32 bytes.", exception.Message);
     }
 }

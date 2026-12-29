@@ -20,10 +20,10 @@ public sealed class JwtSettings(IConfiguration configuration)
     private static SymmetricSecurityKey CreateKey(IConfiguration configuration)
     {
         var bytes = Encoding.UTF8.GetBytes(configuration["SecurityKey"]
-            ?? throw new InvalidOperationException("A JWT signing key is required in SecurityKey."));
+            ?? throw new InvalidOperationException("Testalume:Jwt:SecurityKey is required."));
         return bytes.Length >= 32
             ? new SymmetricSecurityKey(bytes)
-            : throw new InvalidOperationException("SecurityKey must contain at least 32 bytes.");
+            : throw new InvalidOperationException("Testalume:Jwt:SecurityKey must contain at least 32 bytes.");
     }
 }
 

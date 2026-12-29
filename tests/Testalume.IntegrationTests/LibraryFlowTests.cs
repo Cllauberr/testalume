@@ -330,6 +330,14 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         clientControlledState["status"] = "Published";
         await CreateAsync(clientControlledState).EnsureStatusAsync(HttpStatusCode.BadRequest);
 
+        var textualNumber = System.Text.Json.JsonSerializer.SerializeToNode(Content("x"))!;
+        textualNumber["details"]!["steps"]![0]!["order"] = "1";
+        await CreateAsync(textualNumber).EnsureStatusAsync(HttpStatusCode.BadRequest);
+
+        var numericEnum = System.Text.Json.JsonSerializer.SerializeToNode(Content("x"))!;
+        numericEnum["details"]!["priority"] = 1;
+        await CreateAsync(numericEnum).EnsureStatusAsync(HttpStatusCode.BadRequest);
+
         await CreateAsync(Content(new string('a', 200_000))).EnsureStatusAsync(HttpStatusCode.RequestEntityTooLarge);
     }
 }

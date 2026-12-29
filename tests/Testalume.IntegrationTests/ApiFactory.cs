@@ -1,14 +1,10 @@
 using api_rest.Modules.Identity;
-using api_rest.Persistence.Context;
 using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace Testalume.IntegrationTests;
@@ -16,7 +12,6 @@ namespace Testalume.IntegrationTests;
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly string _database = $"testalume_e2e_{Guid.NewGuid():N}";
-    private readonly SqliteConnection _legacyConnection = new("Data Source=:memory:");
     private string? _adminConnectionString;
     private bool _created;
 
@@ -26,20 +21,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.UseSetting("Testalume:Enabled", "true");
-        builder.UseSetting("LegacyBootstrap:Enabled", "false");
         builder.UseSetting("ConnectionStrings:Testalume", ConnectionString);
-        builder.UseSetting("SecurityKey", new string('l', 48));
         builder.UseSetting("Testalume:Jwt:SecurityKey", new string('t', 48));
         builder.UseSetting("RateLimiting:IdentityPerMinute", IdentityRequestsPerMinute.ToString());
-        builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<DbContextOptions<AppDbContext>>();
-            services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.RemoveAll<AppDbContext>();
-            services.AddDbContext<AppDbContext>(options => options.UseSqlite(_legacyConnection));
-            services.AddSingleton<IAccountEmailSender>(Emails);
-        });
+        builder.ConfigureTestServices(services => services.AddSingleton<IAccountEmailSender>(Emails));
     }
 
     protected virtual int IdentityRequestsPerMinute => 100_000;
@@ -54,7 +39,6 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             Pooling = false
         };
         ConnectionString = connection.ConnectionString;
-        await _legacyConnection.OpenAsync();
 
         try
         {
@@ -83,20 +67,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
         finally
         {
-            try
+            if (_created)
             {
-                await _legacyConnection.DisposeAsync();
-            }
-            finally
-            {
-                if (_created)
-                {
-                    await using var admin = new NpgsqlConnection(_adminConnectionString);
-                    await admin.OpenAsync();
-                    await using var drop = new NpgsqlCommand($"DROP DATABASE \"{_database}\" WITH (FORCE)", admin);
-                    await drop.ExecuteNonQueryAsync();
-                    _created = false;
-                }
+                await using var admin = new NpgsqlConnection(_adminConnectionString);
+                await admin.OpenAsync();
+                await using var drop = new NpgsqlCommand($"DROP DATABASE \"{_database}\" WITH (FORCE)", admin);
+                await drop.ExecuteNonQueryAsync();
+                _created = false;
             }
         }
     }
