@@ -296,6 +296,38 @@ public sealed class IdentityTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Recovery_code_survives_a_lockout_during_its_redemption()
+    {
+        var account = await CreateMfaUserAsync();
+        var challenges = await ChallengesAsync(account, 2);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+            // Bloqueia a conta entre o resgate do código e a confirmação do acerto.
+            var trigger = $"""
+                CREATE FUNCTION lock_on_redeem() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN NEW."LockoutEnd" := now() + interval '5 minutes'; RETURN NEW; END $$;
+                CREATE TRIGGER lock_on_redeem BEFORE UPDATE ON "AspNetUsers" FOR EACH ROW
+                WHEN (OLD."Email" = '{account.User.Email}') EXECUTE FUNCTION lock_on_redeem();
+                """;
+            await context.Database.ExecuteSqlRawAsync(trigger);
+            try
+            {
+                await CompleteMfaAsync(challenges[0], account.RecoveryCode, "recoveryCode")
+                    .EnsureStatusAsync(HttpStatusCode.Unauthorized);
+            }
+            finally
+            {
+                await context.Database.ExecuteSqlRawAsync("DROP FUNCTION lock_on_redeem CASCADE");
+            }
+        }
+
+        await ExpireLockoutAsync(account.User.Email);
+        await CompleteMfaAsync(challenges[1], account.RecoveryCode, "recoveryCode").EnsureStatusAsync(HttpStatusCode.OK);
+    }
+
+    [Fact]
     [Trait("Category", "Concurrency")]
     public async Task Simultaneous_wrong_second_factors_lock_the_account()
     {

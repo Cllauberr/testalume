@@ -168,9 +168,19 @@ public sealed class SignInService(
         && Totp.MatchStep(key, code, time.GetUtcNow()) is { } step
         && await AcceptAsync(user, step, cancellationToken);
 
-    private async Task<bool> RedeemRecoveryCodeAsync(AppUser user, string code, CancellationToken cancellationToken) =>
-        (await users.RedeemTwoFactorRecoveryCodeAsync(user, code)).Succeeded
-        && await AcceptAsync(user, null, cancellationToken);
+    private async Task<bool> RedeemRecoveryCodeAsync(AppUser user, string code, CancellationToken cancellationToken)
+    {
+        // Sem confirmar a transação, o código volta a valer: um bloqueio simultâneo não pode gastá-lo.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (!(await users.RedeemTwoFactorRecoveryCodeAsync(user, code)).Succeeded
+            || !await AcceptAsync(user, null, cancellationToken))
+        {
+            return false;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
 
     private async Task<(AppUser, AuthSession)> RequireRecentSessionAsync(
         Guid userId, Guid sessionId, CancellationToken cancellationToken)
