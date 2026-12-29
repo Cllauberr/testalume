@@ -34,7 +34,7 @@ export default defineConfig({
       // O build restaura os pacotes, necessário em um clone limpo.
       command:
         "dotnet build api_rest.csproj && dotnet ef database update --no-build --context TestalumeDbContext --project api_rest.csproj && dotnet run --no-build --project api_rest.csproj --no-launch-profile --urls http://localhost:5099",
-      cwd: "..",
+      cwd: "../backend/src/Testalume.Api",
       url: "http://localhost:5099/swagger/v1/swagger.json",
       reuseExistingServer: false,
       env: apiEnvironment,

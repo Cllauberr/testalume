@@ -10,7 +10,7 @@ public sealed class BrowserFlowTests(ApiFactory factory)
     public async Task PublishedResourceIsAvailableThroughTheWeb()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "api_rest.csproj")))
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "frontend")))
             root = root.Parent;
         Assert.NotNull(root);
 
@@ -24,7 +24,7 @@ public sealed class BrowserFlowTests(ApiFactory factory)
             var start = new ProcessStartInfo
             {
                 FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "npm",
-                WorkingDirectory = Path.Combine(root.FullName, "web"),
+                WorkingDirectory = Path.Combine(root.FullName, "frontend"),
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true

@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\api_rest.csproj" />
+    <ProjectReference Include="..\..\src\Testalume.Api\api_rest.csproj" />
   </ItemGroup>
 
 </Project>

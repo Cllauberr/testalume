@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { apiEnvironment } from "../playwright.config";
 
-const backend = path.resolve(process.cwd(), "..");
+const backend = path.resolve(process.cwd(), "../backend/src/Testalume.Api");
 const password = "end-to-end-passphrase";
 const run = Date.now().toString(36);
 
