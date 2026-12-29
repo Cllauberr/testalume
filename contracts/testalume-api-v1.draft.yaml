@@ -8,7 +8,8 @@ info:
     `x-gate` indica o gate de aprovação (1 = domínio/API, 2 = identidade/sessão).
     `x-authorization` registra permissão e regras que o Backend deve verificar.
     Para recurso oculto ou inexistente a resposta é `404`; para recurso conhecido
-    sem autorização é `403`.
+    sem autorização é `403`. Método não aceito pela rota responde `405`.
+    Texto com caractere nulo (U+0000) é recusado com `400` em qualquer campo.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -657,7 +658,14 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string, format: uri-reference }
-        code: { type: string }
+        code:
+          type: string
+          description: |
+            Código estável do erro. Gerais: `validation_error`, `unauthorized`, `forbidden`, `not_found`,
+            `method_not_allowed`, `conflict`, `precondition_failed`, `payload_too_large`,
+            `unsupported_media_type`, `precondition_required`, `rate_limited` e `internal_error`.
+            Específicos: `reauthentication_required`, `open_version_exists`, `newer_version_published`
+            e `appeal_window_closed`.
         traceId: { type: string }
         errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
 

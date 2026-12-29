@@ -41,7 +41,7 @@ public sealed class AppealService(TestalumeDbContext context, IAccessService acc
     public async Task<AppealResponse> AppealArchivalAsync(
         Guid resourceId, string justification, Actor actor, CancellationToken cancellationToken)
     {
-        var resource = await context.Resources.AsNoTracking()
+        var resource = await context.Resources.AsNoTracking().Include(r => r.Category)
             .SingleOrDefaultAsync(r => r.Id == resourceId, cancellationToken)
             ?? throw ApiException.NotFound();
         if (!await ContributedAsync(resource, null, actor.Id, cancellationToken))

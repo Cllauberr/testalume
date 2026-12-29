@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using api_rest.Modules.Authorization;
 using api_rest.Modules.Authorization.Domain;
 using api_rest.Modules.Library.Domain;
@@ -495,5 +497,113 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await CreateAsync(numericEnum).EnsureStatusAsync(HttpStatusCode.BadRequest);
 
         await CreateAsync(Content(new string('a', 200_000))).EnsureStatusAsync(HttpStatusCode.RequestEntityTooLarge);
+    }
+
+    [Fact]
+    public async Task Resource_in_a_hidden_category_looks_nonexistent()
+    {
+        var team = await CreateTeamAsync();
+        var stranger = await factory.CreateUserAsync((Roles.Contributor, Module));
+        var (draft, _) = await PublishAsync(team);
+        var url = $"/api/v1/resources/{draft.ResourceId}";
+        var reason = new { justification = "Teste." };
+        var incident = new { justification = "Teste.", incidentReference = "INC-1" };
+
+        async Task AssertAllAsync(HttpStatusCode expected)
+        {
+            await stranger.Client.PostAsJsonAsync($"{url}/versions", Content("x")).EnsureStatusAsync(expected);
+            await stranger.Client.PostAsJsonAsync($"{url}/appeals", reason).EnsureStatusAsync(expected);
+            await stranger.Client.PostAsJsonAsync($"{url}/archive", reason).EnsureStatusAsync(expected);
+            await stranger.Client.PutAsJsonAsync($"{url}/emergency-block", incident).EnsureStatusAsync(expected);
+        }
+
+        await AssertAllAsync(HttpStatusCode.Forbidden);
+        var slug = $"h-{Guid.NewGuid():N}";
+        await team.Admin.Client.PutAsJsonAsync($"{Categories}/{team.CategoryId}", new { name = slug, slug, isPublishable = false })
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertAllAsync(HttpStatusCode.NotFound);
+
+        // Quem é autor continua com acesso.
+        await team.Author.Client.PostAsJsonAsync($"{url}/versions", Content("x")).EnsureStatusAsync(HttpStatusCode.Created);
+    }
+
+    private static JsonNode FullContent()
+    {
+        var content = JsonSerializer.SerializeToNode(Content("x"))!;
+        content["summary"] = "x";
+        content["changeSummary"] = "x";
+        content["details"]!["preconditions"] = new JsonArray("x");
+        content["sources"] = new JsonArray(new JsonObject
+        {
+            ["url"] = "https://example.test/x",
+            ["title"] = "x",
+            ["publisher"] = "x",
+            ["author"] = "x",
+            ["accessedAt"] = "2026-01-01T00:00:00Z",
+            ["sourceVersion"] = "x",
+            ["license"] = "x"
+        });
+        return content;
+    }
+
+    [Fact]
+    public async Task Null_and_null_character_are_refused_in_every_content_field()
+    {
+        var team = await CreateTeamAsync();
+
+        Task<HttpResponseMessage> CreateAsync(JsonNode content) => team.Author.Client.PostAsJsonAsync(
+            "/api/v1/resources", new { moduleKey = Module, categoryId = team.CategoryId, initialVersion = content });
+
+        await CreateAsync(FullContent()).EnsureStatusAsync(HttpStatusCode.Created);
+
+        foreach (var list in new Func<JsonNode, JsonNode>[]
+                 { c => c["sources"]!, c => c["details"]!["steps"]!, c => c["details"]!["preconditions"]! })
+        {
+            var onlyNull = FullContent();
+            list(onlyNull).ReplaceWith(new JsonArray((JsonNode?)null));
+            await CreateAsync(onlyNull).EnsureStatusAsync(HttpStatusCode.BadRequest);
+            var withNull = FullContent();
+            list(withNull).AsArray().Add((JsonNode?)null);
+            await CreateAsync(withNull).EnsureStatusAsync(HttpStatusCode.BadRequest);
+            var absent = FullContent();
+            list(absent).ReplaceWith((JsonNode?)null);
+            await CreateAsync(absent).EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+
+        foreach (var field in new Func<JsonNode, JsonNode>[]
+                 {
+                     c => c["title"]!, c => c["summary"]!, c => c["changeSummary"]!,
+                     c => c["details"]!["preconditions"]![0]!,
+                     c => c["details"]!["steps"]![0]!["action"]!, c => c["details"]!["steps"]![0]!["expectedResult"]!,
+                     c => c["sources"]![0]!["url"]!, c => c["sources"]![0]!["title"]!, c => c["sources"]![0]!["publisher"]!,
+                     c => c["sources"]![0]!["author"]!, c => c["sources"]![0]!["sourceVersion"]!, c => c["sources"]![0]!["license"]!
+                 })
+        {
+            var content = FullContent();
+            var target = field(content);
+            target.ReplaceWith(target.GetValue<string>() + "\0y");
+            await CreateAsync(content).EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+    }
+
+    [Fact]
+    public async Task Null_character_is_refused_outside_the_content()
+    {
+        var team = await CreateTeamAsync();
+        var (draft, _) = await PublishAsync(team);
+        var url = $"/api/v1/resources/{draft.ResourceId}";
+        var anonymous = factory.CreateClient();
+
+        await anonymous.GetAsync("/api/v1/resources?q=a%00b").EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await team.Admin.Client.PostAsJsonAsync($"{url}/archive", new { justification = "a\0b" })
+            .EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await team.Admin.Client.PostAsJsonAsync(Categories, new { name = "a\0b", slug = "ab", isPublishable = true })
+            .EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await team.Admin.Client.DeleteAsync($"{url}/emergency-block?incidentReference=a%00b")
+            .EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await anonymous.PostAsJsonAsync("/api/v1/identity/sessions", new { email = "a\0b@example.test", password = "x" })
+            .EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await anonymous.PostAsJsonAsync("/api/v1/identity/registrations", new { email = "a\0b@example.test" })
+            .EnsureStatusAsync(HttpStatusCode.BadRequest);
     }
 }

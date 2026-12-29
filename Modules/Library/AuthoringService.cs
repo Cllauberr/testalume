@@ -35,7 +35,7 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
     public async Task<VersionResult> CreateVersionAsync(
         Guid resourceId, VersionContentDto content, Actor actor, CancellationToken cancellationToken)
     {
-        var resource = await context.Resources.AsNoTracking()
+        var resource = await context.Resources.AsNoTracking().Include(r => r.Category)
             .SingleOrDefaultAsync(r => r.Id == resourceId, cancellationToken)
             ?? throw ApiException.NotFound();
         if (!await context.VersionContributors.AnyAsync(
@@ -248,8 +248,11 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
 
 internal static class ResourceRules
 {
+    /// <summary>Exige <see cref="CatalogResource.Category"/> carregada.</summary>
     public static bool IsPublic(this CatalogResource resource) =>
-        resource.Availability == Availability.Active && resource.PublishedVersionNumber is not null;
+        resource.Availability == Availability.Active
+        && resource.PublishedVersionNumber is not null
+        && resource.Category!.IsPublishable;
 
     public static void EnsureNotSuperseded(this CatalogResource resource, int versionNumber)
     {

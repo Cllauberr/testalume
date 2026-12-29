@@ -10,8 +10,9 @@ using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Testalume")
-    ?? throw new InvalidOperationException("ConnectionStrings:Testalume is required.");
+var connectionString = builder.Configuration.GetConnectionString("Testalume");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:Testalume is required.");
 var postgresConnectionString = new NpgsqlConnectionStringBuilder(connectionString)
 {
     SslMode = builder.Environment.IsDevelopment() ? SslMode.Prefer : SslMode.Require

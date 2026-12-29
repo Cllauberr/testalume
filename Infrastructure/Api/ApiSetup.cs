@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 
@@ -10,6 +11,7 @@ public static class ApiSetup
         services.AddControllers(options =>
             {
                 options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
+                options.ModelMetadataDetailsProviders.Add(new NoNullCharacterMetadataProvider());
             })
             .AddJsonOptions(options =>
             {
@@ -22,5 +24,22 @@ public static class ApiSetup
         services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDetailsDefaults.Apply);
         services.AddExceptionHandler<ApiExceptionHandler>();
         return services;
+    }
+}
+
+/// <summary>Recusa o caractere nulo em todo texto recebido; o PostgreSQL não o armazena nem o compara.</summary>
+internal sealed class NoNullCharacterMetadataProvider : IValidationMetadataProvider
+{
+    public void CreateValidationMetadata(ValidationMetadataProviderContext context)
+    {
+        if (context.Key.ModelType == typeof(string))
+        {
+            context.ValidationMetadata.ValidatorMetadata.Add(new NoNullCharacterAttribute());
+        }
+    }
+
+    private sealed class NoNullCharacterAttribute() : ValidationAttribute("The field {0} must not contain the null character.")
+    {
+        public override bool IsValid(object? value) => value is not string text || !text.Contains('\0');
     }
 }
