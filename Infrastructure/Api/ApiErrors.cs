@@ -63,6 +63,7 @@ internal static class ProblemDetailsDefaults
             401 => "unauthorized",
             403 => "forbidden",
             404 => "not_found",
+            405 => "method_not_allowed",
             409 => "conflict",
             412 => "precondition_failed",
             413 => "payload_too_large",

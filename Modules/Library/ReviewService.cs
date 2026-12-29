@@ -82,6 +82,11 @@ public sealed class ReviewService(TestalumeDbContext context, IAccessService acc
             throw ApiException.Conflict("The resource is not active.");
         }
 
+        if (decision == ReviewDecision.Approved)
+        {
+            resource.EnsureNotSuperseded(version.Number);
+        }
+
         var now = time.GetUtcNow();
         version.Status = decision switch
         {

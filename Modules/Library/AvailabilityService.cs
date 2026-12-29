@@ -59,7 +59,8 @@ public sealed class AvailabilityService(TestalumeDbContext context, IAccessServi
     private async Task<CatalogResource> FindAsync(
         Guid resourceId, string permission, Actor actor, CancellationToken cancellationToken)
     {
-        var resource = await context.Resources.SingleOrDefaultAsync(r => r.Id == resourceId, cancellationToken)
+        var resource = await context.Resources.Include(r => r.Category)
+            .SingleOrDefaultAsync(r => r.Id == resourceId, cancellationToken)
             ?? throw ApiException.NotFound();
         if ((await access.ScopeAsync(actor, permission, cancellationToken)).Allows(resource.ModuleKey))
         {

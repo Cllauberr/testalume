@@ -41,7 +41,7 @@ public sealed class AppealService(TestalumeDbContext context, IAccessService acc
     public async Task<AppealResponse> AppealArchivalAsync(
         Guid resourceId, string justification, Actor actor, CancellationToken cancellationToken)
     {
-        var resource = await context.Resources.AsNoTracking()
+        var resource = await context.Resources.AsNoTracking().Include(r => r.Category)
             .SingleOrDefaultAsync(r => r.Id == resourceId, cancellationToken)
             ?? throw ApiException.NotFound();
         if (!await ContributedAsync(resource, null, actor.Id, cancellationToken))
@@ -122,7 +122,7 @@ public sealed class AppealService(TestalumeDbContext context, IAccessService acc
         {
             if (appeal.Target == AppealTarget.Rejection)
             {
-                await ReopenReviewAsync(appeal.SubmissionId!.Value, now, cancellationToken);
+                await ReopenReviewAsync(resource, appeal.SubmissionId!.Value, now, cancellationToken);
             }
             else
             {
@@ -177,7 +177,8 @@ public sealed class AppealService(TestalumeDbContext context, IAccessService acc
             c => c.ResourceId == resource.Id && c.VersionNumber == number && c.UserId == userId, cancellationToken);
     }
 
-    private async Task ReopenReviewAsync(Guid submissionId, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task ReopenReviewAsync(
+        CatalogResource resource, Guid submissionId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var version = await context.Submissions.Where(s => s.Id == submissionId)
             .Select(s => s.Version!).SingleAsync(cancellationToken);
@@ -189,9 +190,12 @@ public sealed class AppealService(TestalumeDbContext context, IAccessService acc
             throw ApiException.Conflict("This resource already has an open version.", "open_version_exists");
         }
 
+        resource.EnsureNotSuperseded(version.Number);
         version.Status = VersionStatus.InReview;
         version.UpdatedAt = now;
         version.Revision = Guid.NewGuid();
+        // Faz esta decisão falhar se outra versão for publicada ao mesmo tempo.
+        resource.Revision = Guid.NewGuid();
     }
 
     private void Restore(CatalogResource resource, Actor actor, string reason, DateTimeOffset now)

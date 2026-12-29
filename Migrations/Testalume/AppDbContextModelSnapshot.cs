@@ -296,11 +296,8 @@ namespace api_rest.Testalume.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
-                    b.Property<DateTimeOffset?>("LastTotpAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("LastTotpHash")
-                        .HasColumnType("text");
+                    b.Property<long?>("LastTotpStep")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");

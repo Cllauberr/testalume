@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 
 namespace Testalume.IntegrationTests;
 
@@ -17,6 +18,27 @@ public sealed class ApiConventionTests(ApiFactory factory)
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("not_found", problem.GetProperty("code").GetString());
         Assert.False(string.IsNullOrWhiteSpace(problem.GetProperty("traceId").GetString()));
+    }
+
+    [Fact]
+    public async Task Unsupported_method_has_its_own_code()
+    {
+        var response = await factory.CreateClient().DeleteAsync("/api/v1/resources")
+            .EnsureStatusAsync(HttpStatusCode.MethodNotAllowed);
+
+        Assert.Equal("method_not_allowed", (await response.ReadJsonAsync()).GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Blank_connection_string_prevents_startup(string connectionString)
+    {
+        await using var misconfigured = factory.WithWebHostBuilder(
+            builder => builder.UseSetting("ConnectionStrings:Testalume", connectionString));
+
+        var error = Assert.ThrowsAny<InvalidOperationException>(() => misconfigured.CreateClient());
+        Assert.Contains("ConnectionStrings:Testalume", error.Message);
     }
 
     [Fact]

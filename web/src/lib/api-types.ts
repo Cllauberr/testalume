@@ -595,6 +595,13 @@ export interface components {
             detail?: string;
             /** Format: uri-reference */
             instance?: string;
+            /**
+             * @description Código estável do erro. Gerais: `validation_error`, `unauthorized`, `forbidden`, `not_found`,
+             *     `method_not_allowed`, `conflict`, `precondition_failed`, `payload_too_large`,
+             *     `unsupported_media_type`, `precondition_required`, `rate_limited` e `internal_error`.
+             *     Específicos: `reauthentication_required`, `open_version_exists`, `newer_version_published`
+             *     e `appeal_window_closed`.
+             */
             code: string;
             traceId: string;
             errors?: {
@@ -815,10 +822,12 @@ export interface components {
             newPassword: string;
         };
         CodeRequest: {
+            /** @description Um código já usado é recusado. */
             code: string;
         };
         MfaLoginRequest: {
             challengeToken: string;
+            /** @description Em `totp`, exatamente seis dígitos. Um código já usado é recusado. */
             code: string;
             /** @enum {string} */
             method: "totp" | "recoveryCode";

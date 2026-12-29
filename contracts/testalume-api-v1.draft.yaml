@@ -8,7 +8,8 @@ info:
     `x-gate` separa as partes (1 = domínio/API, 2 = identidade/sessão).
     `x-authorization` registra permissão e regras que o Backend deve verificar.
     Para recurso oculto ou inexistente a resposta é `404`; para recurso conhecido
-    sem autorização é `403`.
+    sem autorização é `403`. Método não aceito pela rota responde `405`.
+    Texto com caractere nulo (U+0000) é recusado com `400` em qualquer campo.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -225,7 +226,7 @@ paths:
       operationId: approveSubmission
       summary: Aprovar e publicar
       x-gate: 1
-      x-authorization: { permission: review.approve, rules: "InReview; sem conflito; publicação atômica; decisão concorrente responde 409." }
+      x-authorization: { permission: review.approve, rules: "InReview; sem conflito; publicação atômica; decisão concorrente ou versão publicada mais nova (`newer_version_published`) responde 409." }
       requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/OptionalComment' } } } }
       responses:
         '200': { $ref: '#/components/responses/ReviewDecided' }
@@ -310,7 +311,7 @@ paths:
       operationId: decideAppeal
       summary: Decidir apelação
       x-gate: 1
-      x-authorization: { permission: appeal.decide, rules: "Pessoa diferente do decisor original e sem conflito; nunca publica." }
+      x-authorization: { permission: appeal.decide, rules: "Pessoa diferente do decisor original e sem conflito; nunca publica; aceitar com versão publicada mais nova (`newer_version_published`) responde 409." }
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AppealDecisionRequest' } } } }
       responses:
         '200': { description: Apelação decidida., content: { application/json: { schema: { $ref: '#/components/schemas/AppealResponse' } } } }
@@ -657,7 +658,14 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string, format: uri-reference }
-        code: { type: string }
+        code:
+          type: string
+          description: |
+            Código estável do erro. Gerais: `validation_error`, `unauthorized`, `forbidden`, `not_found`,
+            `method_not_allowed`, `conflict`, `precondition_failed`, `payload_too_large`,
+            `unsupported_media_type`, `precondition_required`, `rate_limited` e `internal_error`.
+            Específicos: `reauthentication_required`, `open_version_exists`, `newer_version_published`
+            e `appeal_window_closed`.
         traceId: { type: string }
         errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
 
@@ -939,14 +947,14 @@ components:
       type: object
       additionalProperties: false
       required: [code]
-      properties: { code: { type: string, maxLength: 64 } }
+      properties: { code: { type: string, pattern: '^[0-9]{6}$', maxLength: 64, description: Um código já usado é recusado. } }
     MfaLoginRequest:
       type: object
       additionalProperties: false
       required: [challengeToken, code, method]
       properties:
         challengeToken: { type: string, maxLength: 2048 }
-        code: { type: string, maxLength: 64 }
+        code: { type: string, maxLength: 64, description: "Em `totp`, exatamente seis dígitos. Um código já usado é recusado." }
         method: { type: string, enum: [totp, recoveryCode] }
     SessionTokens:
       type: object

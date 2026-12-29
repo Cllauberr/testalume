@@ -78,7 +78,7 @@ public sealed record SourceDto : IValidatableObject
 }
 
 /// <summary>Conteúdo editável de uma versão.</summary>
-public sealed record VersionContentDto
+public sealed record VersionContentDto : IValidatableObject
 {
     [Required, MaxLength(200)]
     public required string Title { get; init; }
@@ -101,6 +101,14 @@ public sealed record VersionContentDto
     public required ContentOrigin Origin { get; init; }
 
     public required bool AiAssisted { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Sources is null || Sources.Any(source => source is null))
+        {
+            yield return new ValidationResult("Sources must not contain null.", ["sources"]);
+        }
+    }
 }
 
 /// <summary>Novo recurso com o primeiro rascunho.</summary>
