@@ -5,7 +5,7 @@ Papéis e permissões vigentes, conferidos em `Modules/Authorization` e nos serv
 ## Como a API decide
 
 1. O token identifica usuário e sessão, e a sessão precisa estar ativa no banco.
-2. O serviço consulta em quais módulos a pessoa tem a permissão, somando papéis e concessões individuais não revogadas. Não há cache.
+2. O serviço consulta em quais módulos a pessoa tem a permissão, somando papéis e concessões individuais não revogadas. A concessão individual só conta enquanto a pessoa tiver `EditorialAdmin` ativo no mesmo módulo. Não há cache.
 3. Quem tem papel administrativo e entrou sem segundo fator fica sem **nenhuma** permissão, nem as de seus outros papéis.
 4. O serviço confere autoria, conflito e estado do recurso.
 
@@ -41,7 +41,7 @@ Os papéis administrativos são `EditorialAdmin` e `PlatformAdmin`. Nenhum papel
 | `resource.archive` | | | Sim | |
 | `resource.emergency-block` | | | | Sim |
 
-"Individual": não vem com o papel e precisa ser concedida à pessoa, em um módulo.
+"Individual": não vem com o papel e precisa ser concedida à pessoa, em um módulo onde ela já seja `EditorialAdmin`. Como esse papel é administrativo, usá-la exige segundo fator.
 
 ## Regras por operação
 
@@ -65,11 +65,14 @@ Executados por quem tem acesso ao servidor. A justificativa é obrigatória e tu
 dotnet run -- admin grant-role <email> <papel> <módulo|global> "<justificativa>"
 dotnet run -- admin revoke-role <email> <papel> <módulo|global> "<justificativa>"
 dotnet run -- admin grant-permission <email> <permissão> <módulo> "<justificativa>"
+dotnet run -- admin revoke-permission <email> <permissão> <módulo> "<justificativa>"
 dotnet run -- admin reset-mfa <email> "<justificativa>"
 ```
 
 - `Member` não pode ser concedido por comando. `PlatformAdmin` é sempre `global`; os demais exigem módulo.
-- `grant-permission` aceita só as quatro permissões marcadas como "Individual".
+- `grant-permission` e `revoke-permission` aceitam só as quatro permissões marcadas como "Individual". Conceder exige `EditorialAdmin` ativo no módulo; repetir uma concessão ativa não faz nada.
+- Revogar `EditorialAdmin` revoga também as permissões individuais do módulo. Devolver o papel não as devolve.
+- Concessões anteriores a esta regra, feitas a quem não é `EditorialAdmin`, continuam registradas, mas sem efeito. Se a pessoa for receber o papel, revogue-as antes, ou elas passam a valer.
 - O último `PlatformAdmin` não pode ser revogado.
 
 ## Divergências
@@ -80,8 +83,6 @@ Regra e código discordam nos pontos abaixo. Nenhum lado foi escolhido aqui; a d
 | --- | --- | --- |
 | Concessão de papéis | `EditorialAdmin` concede em seus módulos; ninguém concede a si mesmo | Só por comando. O registro guarda o usuário do sistema operacional, então não há como impedir a autoconcessão |
 | Redefinir segundo fator | Exige outro `PlatformAdmin` ou dupla verificação, sem desproteger o último | Uma pessoa com acesso ao servidor faz sozinha, inclusive para o último |
-| Permissão individual | Prevista para `EditorialAdmin` | Aceita qualquer conta confirmada, inclusive `PlatformAdmin`. Contas sem papel administrativo a usam sem segundo fator (R-15) |
-| Revogar permissão individual | Toda concessão pode ser revogada | Não há comando (R-15) |
 | Leitura por `EditorialAdmin` | Lê rascunhos do módulo | Só vê versões já enviadas |
 | Permissão para ler submissão | O contrato cita `resource.read.draft` para revisores | O serviço exige `review.queue.read`. Hoje dá no mesmo, porque os papéis têm as duas |
 | Arquivamento contestado durante bloqueio | Restaura só se não houver bloqueio | Aceitar a apelação deixa a volta a `Active` marcada para quando o bloqueio acabar |
