@@ -939,14 +939,14 @@ components:
       type: object
       additionalProperties: false
       required: [code]
-      properties: { code: { type: string, maxLength: 64 } }
+      properties: { code: { type: string, pattern: '^[0-9]{6}$', maxLength: 64, description: Um código já usado é recusado. } }
     MfaLoginRequest:
       type: object
       additionalProperties: false
       required: [challengeToken, code, method]
       properties:
         challengeToken: { type: string, maxLength: 2048 }
-        code: { type: string, maxLength: 64 }
+        code: { type: string, maxLength: 64, description: "Em `totp`, exatamente seis dígitos. Um código já usado é recusado." }
         method: { type: string, enum: [totp, recoveryCode] }
     SessionTokens:
       type: object

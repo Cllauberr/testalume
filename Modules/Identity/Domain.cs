@@ -6,9 +6,8 @@ public sealed class AppUser : IdentityUser<Guid>
 {
     public DateTimeOffset CreatedAt { get; init; }
 
-    // Impede reutilizar o mesmo código TOTP dentro da janela de validade.
-    public string? LastTotpHash { get; set; }
-    public DateTimeOffset? LastTotpAt { get; set; }
+    // Intervalo de 30 segundos do último código TOTP aceito; só um mais novo vale depois dele.
+    public long? LastTotpStep { get; set; }
 }
 
 public sealed class AuthSession

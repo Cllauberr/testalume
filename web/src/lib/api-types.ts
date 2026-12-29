@@ -815,10 +815,12 @@ export interface components {
             newPassword: string;
         };
         CodeRequest: {
+            /** @description Um código já usado é recusado. */
             code: string;
         };
         MfaLoginRequest: {
             challengeToken: string;
+            /** @description Em `totp`, exatamente seis dígitos. Um código já usado é recusado. */
             code: string;
             /** @enum {string} */
             method: "totp" | "recoveryCode";

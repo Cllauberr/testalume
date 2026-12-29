@@ -51,7 +51,7 @@ public sealed class SignInService(
             return new MfaChallengeResponse("mfaRequired", token, expiresAt);
         }
 
-        if (!await AcceptAsync(user, cancellationToken))
+        if (!await AcceptAsync(user, null, cancellationToken))
         {
             throw ApiException.Unauthorized();
         }
@@ -78,15 +78,11 @@ public sealed class SignInService(
         }
 
         var valid = request.Method == "totp"
-            ? await VerifyTotpAsync(user, request.Code)
-            : (await users.RedeemTwoFactorRecoveryCodeAsync(user, request.Code)).Succeeded;
+            ? await RedeemTotpAsync(user, request.Code, cancellationToken)
+            : await RedeemRecoveryCodeAsync(user, request.Code, cancellationToken);
         if (!valid)
         {
             await RegisterFailureAsync(user, cancellationToken);
-        }
-
-        if (!valid || !await AcceptAsync(user, cancellationToken))
-        {
             throw ApiException.Unauthorized();
         }
 
@@ -118,15 +114,24 @@ public sealed class SignInService(
             throw ApiException.Conflict("TOTP is already enabled.");
         }
 
-        if (!await VerifyTotpAsync(user, code))
+        // A transação mantém a conta reservada: confirmações simultâneas esperam e encontram o segundo fator já alterado.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (!await RedeemTotpAsync(user, code, cancellationToken))
         {
             throw ApiException.Invalid("The code is invalid.");
+        }
+
+        await context.Entry(user).ReloadAsync(cancellationToken);
+        if (user.TwoFactorEnabled || user.SecurityStamp != session.SecurityStamp)
+        {
+            throw ApiException.Conflict("The second factor changed in the meantime.");
         }
 
         await users.SetTwoFactorEnabledAsync(user, true);
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
         session.MfaSatisfied = true;
         await KeepSessionAsync(user, session, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new RecoveryCodesResponse(codes!.ToList());
     }
 
@@ -149,29 +154,23 @@ public sealed class SignInService(
     }
 
     // Zera a contagem e confirma o acerto só se a conta não tiver sido bloqueada nesse meio-tempo.
-    private async Task<bool> AcceptAsync(AppUser user, CancellationToken cancellationToken) =>
-        await Unlocked(user).ExecuteUpdateAsync(set => set
-            .SetProperty(u => u.AccessFailedCount, 0)
-            .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken) == 1;
+    // Com TOTP, a mesma atualização registra o uso: em paralelo, só uma requisição avança o intervalo.
+    private async Task<bool> AcceptAsync(AppUser user, long? totpStep, CancellationToken cancellationToken) =>
+        await Unlocked(user)
+            .Where(u => totpStep == null || u.LastTotpStep == null || u.LastTotpStep < totpStep)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(u => u.AccessFailedCount, 0)
+                .SetProperty(u => u.LastTotpStep, u => totpStep ?? u.LastTotpStep)
+                .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken) == 1;
 
-    private async Task<bool> VerifyTotpAsync(AppUser user, string code)
-    {
-        var hash = OpaqueToken.Hash(code);
-        var now = time.GetUtcNow();
-        if (user.LastTotpHash == hash && now - user.LastTotpAt < TimeSpan.FromMinutes(5))
-        {
-            return false;
-        }
+    private async Task<bool> RedeemTotpAsync(AppUser user, string code, CancellationToken cancellationToken) =>
+        await users.GetAuthenticatorKeyAsync(user) is { } key
+        && Totp.MatchStep(key, code, time.GetUtcNow()) is { } step
+        && await AcceptAsync(user, step, cancellationToken);
 
-        if (!await users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code))
-        {
-            return false;
-        }
-
-        user.LastTotpHash = hash;
-        user.LastTotpAt = now;
-        return (await users.UpdateAsync(user)).Succeeded;
-    }
+    private async Task<bool> RedeemRecoveryCodeAsync(AppUser user, string code, CancellationToken cancellationToken) =>
+        (await users.RedeemTwoFactorRecoveryCodeAsync(user, code)).Succeeded
+        && await AcceptAsync(user, null, cancellationToken);
 
     private async Task<(AppUser, AuthSession)> RequireRecentSessionAsync(
         Guid userId, Guid sessionId, CancellationToken cancellationToken)

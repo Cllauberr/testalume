@@ -211,6 +211,71 @@ public sealed class IdentityTests(ApiFactory factory)
         Assert.Equal(1, expired);
     }
 
+    [Theory]
+    [InlineData("{0}")]
+    [InlineData("{0} ")]
+    [InlineData(" {0}")]
+    [InlineData("+{0}")]
+    [InlineData("0{0}")]
+    [InlineData("{0}\n")]
+    public async Task Used_totp_code_is_refused_in_any_format(string format)
+    {
+        var account = await CreateMfaUserAsync();
+
+        await CompleteMfaAsync(await ChallengeAsync(account), string.Format(format, account.ActivationCode))
+            .EnsureStatusAsync(HttpStatusCode.Unauthorized);
+        await CompleteMfaAsync(await ChallengeAsync(account), TestAccounts.Totp(account.Key, 1))
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        // Um código mais novo não libera de novo o anterior, que ainda está na janela de validade.
+        await CompleteMfaAsync(await ChallengeAsync(account), account.ActivationCode)
+            .EnsureStatusAsync(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("{0} ")]
+    [InlineData("+{0}")]
+    [InlineData("0{0}")]
+    public async Task Totp_enrollment_accepts_only_six_digits(string format)
+    {
+        var user = await factory.CreateUserAsync();
+        var enrollment = await (await user.Client.PostAsync(Totp, null).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        var code = string.Format(format, TestAccounts.Totp(enrollment.GetProperty("sharedKey").GetString()!));
+
+        await user.Client.PostAsJsonAsync($"{Totp}/confirmations", new { code }).EnsureStatusAsync(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [Trait("Category", "Concurrency")]
+    [InlineData("totp")]
+    [InlineData("recoveryCode")]
+    public async Task Simultaneous_logins_with_the_same_code_open_one_session(string method)
+    {
+        var account = await CreateMfaUserAsync();
+        var challenges = await ChallengesAsync(account, 10);
+        var code = method == "totp" ? TestAccounts.Totp(account.Key, 1) : account.RecoveryCode;
+
+        var responses = await Task.WhenAll(challenges.Select(challenge => CompleteMfaAsync(challenge, code, method)));
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(9, responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized));
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_totp_confirmations_enable_it_once()
+    {
+        var user = await factory.CreateUserAsync();
+        var enrollment = await (await user.Client.PostAsync(Totp, null).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        var key = enrollment.GetProperty("sharedKey").GetString()!;
+
+        // Códigos vizinhos: ambos são válidos, mas só uma confirmação pode emitir códigos de recuperação.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(i =>
+            user.Client.PostAsJsonAsync($"{Totp}/confirmations", new { code = TestAccounts.Totp(key, i % 2) })));
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.All(responses, r => Assert.True((int)r.StatusCode < 500));
+    }
+
     [Fact]
     [Trait("Category", "Concurrency")]
     public async Task Simultaneous_wrong_passwords_lock_the_account()
