@@ -1,6 +1,6 @@
 # ADR-008: Núcleo compartilhado e detalhes por módulo
 
-**Situação:** em vigor em parte. **Data:** 17/12/2026. O núcleo ainda contém campos do caso de teste; R-11 os separa.
+**Situação:** em vigor. **Data:** 17/12/2026; núcleo e caso de teste separados em 29/12/2026 (R-11), com o limite garantido por testes (R-12).
 
 ## Decisão
 
@@ -26,6 +26,8 @@ Todo recurso, de qualquer módulo, tem um registro comum, `CatalogResource`, com
 
 ## Para os próximos módulos
 
+- O passo a passo está em [arquitetura](../arquitetura.md#como-criar-um-módulo-de-conteúdo).
+- Cada módulo tem a própria tabela de detalhes, com a chave da versão. No HTTP, `details.kind` indica o formato e precisa corresponder ao módulo do recurso.
 - Relações (R-23) apontam para registros `CatalogResource` nas duas pontas, com chave estrangeira e tipo definido.
 - Conteúdo de módulo novo precisa de esquema próprio no contrato; não aceitar JSON livre para contornar isso.
 - O produto cataloga conhecimento. Não executa casos, scripts, pipelines nem requisições a terceiros. Qualquer função executável exige análise de segurança própria.

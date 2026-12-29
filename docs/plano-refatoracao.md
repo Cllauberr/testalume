@@ -42,8 +42,6 @@ As rotas `/api/authentication`, `/api/category` e `/api/product` deixam de exist
 
 | Ideia | Hoje | Tarefa |
 | --- | --- | --- |
-| Núcleo comum e detalhes próprios por módulo (ADR-008) | `ResourceVersion` guarda prioridade, pré-condições e passos: o núcleo está preso ao caso de teste | R-11 |
-| Testes de arquitetura | Não existem | R-12 |
 | Tags, tecnologias e fornecedores | Só categorias | R-21, R-22 |
 | Relações entre recursos | Não existem | R-23 |
 | Busca por título, descrição, código, tag e tecnologia | Só título e resumo | R-24 |
@@ -99,8 +97,8 @@ Encontradas na revisão de R-02. Entram logo após R-03, antes de mover pastas. 
 | ID | Tarefa | Depende | Pronto quando | |
 | --- | --- | --- | --- | --- |
 | R-10 | Trocar `api_rest.*` por `Testalume.*` e alinhar arquivos e classes | R-05 | Contrato HTTP idêntico; o EF não detecta mudança de modelo | F |
-| R-11 | Separar `Catalog` (recurso, versão, revisão, apelação) de `TestCases` (prioridade, pré-condições, passos) | R-10 | Um módulo novo não altera o núcleo; a migration preserva os dados, testada em banco temporário | P |
-| R-12 | Criar testes de arquitetura | R-11 | O teste falha se o núcleo depender de um módulo | P |
+| R-11 | Separar `Catalog` (recurso, versão, revisão, apelação) de `TestCases` (prioridade, pré-condições, passos) | R-10 | Um módulo novo não altera o núcleo; a migration preserva os dados, testada em banco temporário | F |
+| R-12 | Criar testes de arquitetura | R-11 | O teste falha se o núcleo depender de um módulo | F |
 
 R-11 vem antes de qualquer módulo novo: depois dele, a correção fica mais cara a cada módulo.
 
@@ -155,6 +153,6 @@ Os documentos da fase inicial continuam acessíveis pela tag `catalogo-livros-fi
 
 | Risco | Resposta |
 | --- | --- |
-| Perder dados do banco local `testalume`: a migration `IdentityAndAuthorization` apaga tabelas do catálogo antigo, e R-11 muda o modelo | Backup antes de aplicar; ensaio em banco temporário |
+| Perder dados do banco local `testalume`: a migration `IdentityAndAuthorization` apaga tabelas do catálogo antigo, e `VersionDetailsPerModule` move os detalhes do caso de teste | Backup antes de aplicar; ensaio em banco temporário |
 | Apagar uma decisão junto com documento antigo | Conferência em R-04; histórico preservado na tag |
 | Misturar mudança de lugar com mudança de comportamento | R-05 e R-10 não alteram comportamento |

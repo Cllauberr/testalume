@@ -17,7 +17,7 @@ Entraram no código como ponto de partida, sem aprovação explícita:
 | --- | --- | --- |
 | Relações | Apontam para o recurso ou para uma versão? Quais tipos e pares são válidos? E quando um lado é arquivado? | R-23 |
 | Tags | Vocabulário fechado? Obrigatórias em algum módulo? | R-21 |
-| Categoria | Trocar a categoria de um recurso exige nova versão? | R-11 |
+| Categoria | Trocar a categoria de um recurso exige nova versão? | sem tarefa |
 | Endereço público | O slug é único por módulo, por idioma ou por ambos? | R-43 |
 | Confiança e validade | Quais níveis usar e em quanto tempo cada tipo de conteúdo vence? | R-25 |
 | Licenças | Que licenças de fonte são aceitas e como citar o conteúdo? | R-31, R-41 |

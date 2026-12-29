@@ -12,15 +12,17 @@ flowchart LR
     subgraph API["API .NET 10: um processo"]
         ID["Identity<br/>contas, sessão, segundo fator"]
         AU["Authorization<br/>papéis e permissões"]
-        LI["Library<br/>recursos, revisão, apelação"]
-        LI --> AU
-        LI --> ID
+        CA["Catalog (núcleo)<br/>recursos, revisão, apelação"]
+        TC["TestCases<br/>detalhes do caso de teste"]
+        TC --> CA
+        CA --> AU
+        CA --> ID
         ID <--> AU
     end
 
     ID --> DB[("PostgreSQL")]
     AU --> DB
-    LI --> DB
+    CA --> DB
     ID -.->|e-mail simulado| F["arquivos em .local/emails"]
     C["contracts/<br/>OpenAPI"] -.->|gera os tipos| W
     C -.->|teste compara rotas e esquemas| API
@@ -33,7 +35,8 @@ flowchart LR
 | `backend/src/Testalume.Api/` | Projeto da API; contém `Modules`, `Infrastructure` e `Migrations` |
 | `Modules/Identity` | Cadastro, confirmação de e-mail, senha, sessão e TOTP |
 | `Modules/Authorization` | Papéis, permissões, concessões e comandos administrativos |
-| `Modules/Library` | TestCase Library: categorias, versões, revisão, apelação, disponibilidade e leitura pública |
+| `Modules/Catalog` | Núcleo comum a todo módulo de conteúdo: categorias, versões, revisão, apelação, disponibilidade e leitura pública |
+| `Modules/TestCases` | TestCase Library: só os detalhes do caso de teste |
 | `Infrastructure/Api` | Erros, paginação, JSON estrito e limite de corpo |
 | `Infrastructure/Persistence`, `Migrations/` | `TestalumeDbContext`, mapeamentos e migrations |
 | `backend/tests/` | Testes unitários, de integração e de navegador |
@@ -42,7 +45,25 @@ flowchart LR
 
 A API compila em um projeto, `Testalume.Api.csproj`, reunido aos testes em `backend/Testalume.sln`. Em desenvolvimento, os e-mails simulados ficam em `backend/src/Testalume.Api/.local/emails`. Os controllers chamam serviços, que usam o `DbContext` diretamente, sem camada de repositório.
 
-**Plano:** testes que impeçam o núcleo de depender de um módulo (R-12).
+Dependências permitidas, conferidas por `ArchitectureTests` no código compilado, inclusive dentro dos métodos:
+
+- `Identity` e `Authorization` usam só um ao outro.
+- `Catalog` e `Infrastructure` usam os dois acima e o próprio `Catalog`, nunca um módulo de conteúdo.
+- Um módulo de conteúdo usa o núcleo, nunca outro módulo de conteúdo.
+
+O teste não enxerga constantes (`const`) de outro módulo, porque o compilador copia o valor.
+
+## Como criar um módulo de conteúdo
+
+`Modules/TestCases` é o modelo. O núcleo não muda.
+
+1. **Contrato:** acrescente a chave em `ModuleKey` e o esquema dos detalhes, com `kind` fixo, em `VersionDetails` (`oneOf` e `mapping`). Rode `npm run types`.
+2. **Pasta `Modules/<Nome>`:** a entidade, derivada de `VersionDetails`; o DTO, derivado de `VersionDetailsDto`, com as validações e sem o campo `kind`; e a configuração do EF, com o nome da tabela.
+3. **Registro:** uma classe derivada de `ContentModule<Entidade, Dto>`, com a chave, o `kind` e a conversão entre os dois. Em `Program.cs`, `AddSingleton<ContentModule, ...>()`.
+4. **Migration:** `dotnet ef migrations add <Nome>`. Deve apenas criar a tabela do módulo.
+5. **Testes e telas:** cubra as regras próprias. O fluxo comum já é coberto; `ContentModuleTests` o percorre com um módulo fictício.
+
+Listas de objetos vão para uma coluna `jsonb` com conversor, como em `TestCaseDetailsConfiguration`: `ToJson` não funciona com uma tabela por módulo no EF Core 10.
 
 ## O que o CI roda
 
@@ -58,13 +79,14 @@ A branch inteira é comparada com a `main`; na `main`, só o que o push trouxe. 
 ## Modelo de dados
 
 - `CatalogResource`: módulo, categoria, disponibilidade e número da versão publicada.
-- `ResourceVersion`: conteúdo e estado, com chave recurso + número. Passos e fontes são JSON na mesma linha.
+- `ResourceVersion`: conteúdo comum e estado, com chave recurso + número. As fontes são JSON na mesma linha.
+- `VersionDetails`: conteúdo próprio do módulo, um por versão e com a mesma chave. Cada módulo tem a sua tabela; hoje, só `TestCaseDetails`, com os passos em JSON.
 - `VersionContributor`: autores da versão, usados para detectar conflito de interesse.
 - `Submission`, `ReviewEvent`, `Appeal` e `AvailabilityEvent`: envio, decisões, apelações e mudanças de disponibilidade.
 
 O banco reforça as regras mais sensíveis: uma versão aberta por recurso, categoria do mesmo módulo, uma apelação por decisão. Triggers impedem alterar ou apagar `ReviewEvents`, `AvailabilityEvents` e `AdministrativeAuditEvents`.
 
-Hoje `ResourceVersion` guarda prioridade, pré-condições e passos, que são próprios do caso de teste. **Plano:** separar núcleo e módulo (R-11) antes de criar Error Atlas e SchemaVault. Tags, tecnologias, fornecedores e relações também não existem ainda (R-21 a R-23).
+Editar os detalhes troca também a `Revision` da versão, que gera o `ETag`. Tags, tecnologias, fornecedores e relações não existem ainda (R-21 a R-23).
 
 ## Ciclo de publicação
 

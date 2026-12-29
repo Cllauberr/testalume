@@ -14,4 +14,4 @@ Uma API ASP.NET Core e uma interface web independentes, ligadas só por REST/JSO
 
 - A interface não acessa o banco nem usa as classes internas da API.
 - Mudança incompatível no contrato precisa aparecer nos testes antes de chegar às telas.
-- A proposta inicial de quatro projetos por camada foi descartada por D-03. O limite entre módulos será garantido por testes de arquitetura (R-12).
+- A proposta inicial de quatro projetos por camada foi descartada por D-03. O limite entre módulos é garantido por testes de arquitetura.

@@ -11,7 +11,7 @@ Cada ADR registra uma escolha, o motivo e o que ela impede. As decisões D-01 a 
 | [005](ADR-005-dotnet-10.md) | .NET 10 no MVP | Em vigor |
 | [006](ADR-006-postgresql.md) | PostgreSQL como único banco | Em vigor |
 | 007 | Unido ao ADR-002 | Encerrada |
-| [008](ADR-008-nucleo-compartilhado.md) | Núcleo comum e detalhes por módulo | Em vigor em parte; falta R-11 |
+| [008](ADR-008-nucleo-compartilhado.md) | Núcleo comum e detalhes por módulo | Em vigor |
 | [009](ADR-009-autorizacao.md) | Papel, permissão e escopo por módulo | Em vigor em parte; ver divergências em [autorização](../autorizacao.md#divergências) |
 
 Um ADR novo recebe o próximo número livre. Quando uma decisão mudar, atualize a situação aqui e no próprio arquivo.
