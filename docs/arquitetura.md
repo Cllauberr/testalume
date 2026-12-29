@@ -40,7 +40,7 @@ flowchart LR
 | `frontend/` | Telas e sessão do navegador |
 | `contracts/` | Contrato HTTP |
 
-A API compila em um projeto, `api_rest.csproj`, reunido aos testes em `backend/api_rest.sln`. Em desenvolvimento, os e-mails simulados ficam em `backend/src/Testalume.Api/.local/emails`. Os controllers chamam serviços, que usam o `DbContext` diretamente, sem camada de repositório.
+A API compila em um projeto, `Testalume.Api.csproj`, reunido aos testes em `backend/Testalume.sln`. Em desenvolvimento, os e-mails simulados ficam em `backend/src/Testalume.Api/.local/emails`. Os controllers chamam serviços, que usam o `DbContext` diretamente, sem camada de repositório.
 
 **Plano:** nomes `Testalume.*` (R-10) e testes que impeçam o núcleo de depender de um módulo (R-12).
 

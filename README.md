@@ -53,6 +53,6 @@ Configure uma conexão administrativa local com permissão `CREATE DATABASE`. Os
 
 ```powershell
 $env:TESTALUME_TEST_ADMIN_CONNECTIONSTRING = "<conexão administrativa PostgreSQL>"
-dotnet test .\backend\api_rest.sln --filter "Category!=Browser"
+dotnet test .\backend\Testalume.sln --filter "Category!=Browser"
 dotnet test .\backend\tests\Testalume.IntegrationTests\Testalume.IntegrationTests.csproj --filter "Category=Browser"
 ```

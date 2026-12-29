@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test backend/api_rest.sln --configuration Release --filter "Category!=Browser"
+      - run: dotnet test backend/Testalume.sln --configuration Release --filter "Category!=Browser"
 
   web:
     needs: partes

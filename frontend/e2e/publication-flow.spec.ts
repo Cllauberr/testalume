@@ -22,7 +22,7 @@ function emailToken(email: string): string {
 function grant(email: string, role: string) {
   execFileSync(
     "dotnet",
-    ["bin/Debug/net10.0/api_rest.dll", "admin", "grant-role", email, role, "test-case-library", "e2e"],
+    ["bin/Debug/net10.0/Testalume.Api.dll", "admin", "grant-role", email, role, "test-case-library", "e2e"],
     { cwd: backend, env: { ...process.env, ...apiEnvironment }, stdio: "pipe" },
   );
 }
