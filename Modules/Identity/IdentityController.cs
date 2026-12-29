@@ -19,6 +19,7 @@ public sealed class IdentityController(
 
     [HttpPost("registrations")]
     [AllowAnonymous, EnableRateLimiting(RateLimitPolicy)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Register(EmailRequest request, CancellationToken cancellationToken)
     {
         await accounts.RegisterAsync(request.Email, cancellationToken);
@@ -27,6 +28,7 @@ public sealed class IdentityController(
 
     [HttpPost("email-verifications/confirmations")]
     [AllowAnonymous, EnableRateLimiting(RateLimitPolicy)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ConfirmEmail(EmailConfirmationRequest request, CancellationToken cancellationToken)
     {
         await accounts.ConfirmEmailAsync(request, cancellationToken);
@@ -35,6 +37,7 @@ public sealed class IdentityController(
 
     [HttpPost("sessions")]
     [AllowAnonymous, EnableRateLimiting(RateLimitPolicy)]
+    [ProducesResponseType<ISessionResult>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CreateSession(CredentialsRequest request, CancellationToken cancellationToken) =>
         Ok(await signIn.SignInAsync(request, cancellationToken));
 
@@ -49,6 +52,7 @@ public sealed class IdentityController(
         await tokens.RefreshAsync(request.RefreshToken, cancellationToken);
 
     [HttpDelete("sessions/current")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteSession(CancellationToken cancellationToken)
     {
         await tokens.RevokeAsync(User.SessionId(), cancellationToken);
@@ -79,6 +83,7 @@ public sealed class IdentityController(
 
     [HttpPost("password-resets")]
     [AllowAnonymous, EnableRateLimiting(RateLimitPolicy)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> RequestPasswordReset(EmailRequest request, CancellationToken cancellationToken)
     {
         await accounts.RequestPasswordResetAsync(request.Email, cancellationToken);
@@ -87,6 +92,7 @@ public sealed class IdentityController(
 
     [HttpPost("password-resets/confirmations")]
     [AllowAnonymous, EnableRateLimiting(RateLimitPolicy)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ResetPassword(PasswordResetRequest request, CancellationToken cancellationToken)
     {
         await accounts.ResetPasswordAsync(request, cancellationToken);

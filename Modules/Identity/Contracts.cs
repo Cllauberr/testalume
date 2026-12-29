@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using api_rest.Modules.Authorization.Domain;
 
 namespace api_rest.Modules.Identity;
 
@@ -15,7 +16,7 @@ public sealed record EmailConfirmationRequest
     [Required, MaxLength(2048)]
     public required string Token { get; init; }
 
-    [Required, MinLength(12), MaxLength(128)]
+    [Required, MinLength(12), MaxLength(128), DataType(DataType.Password)]
     public required string Password { get; init; }
 }
 
@@ -25,7 +26,7 @@ public sealed record PasswordResetRequest
     [Required, MaxLength(2048)]
     public required string Token { get; init; }
 
-    [Required, MinLength(12), MaxLength(128)]
+    [Required, MinLength(12), MaxLength(128), DataType(DataType.Password)]
     public required string NewPassword { get; init; }
 }
 
@@ -35,7 +36,7 @@ public sealed record CredentialsRequest
     [Required, MaxLength(254)]
     public required string Email { get; init; }
 
-    [Required, MaxLength(128)]
+    [Required, MaxLength(128), DataType(DataType.Password)]
     public required string Password { get; init; }
 }
 
@@ -66,23 +67,35 @@ public sealed record CodeRequest
     public required string Code { get; init; }
 }
 
+/// <summary>Resultado do login: tokens ou desafio de segundo fator.</summary>
+public interface ISessionResult;
+
 /// <summary>Tokens entregues ao BFF.</summary>
 public sealed record SessionTokensResponse(
-    string Status,
+    [property: AllowedValues("authenticated")] string Status,
     string AccessToken,
     DateTimeOffset AccessTokenExpiresAt,
     string RefreshToken,
     DateTimeOffset RefreshTokenExpiresAt,
-    bool MfaEnrollmentRequired);
+    bool MfaEnrollmentRequired) : ISessionResult;
 
 /// <summary>Desafio devolvido quando a conta exige segundo fator.</summary>
-public sealed record MfaChallengeResponse(string Status, string ChallengeToken, DateTimeOffset ExpiresAt);
+public sealed record MfaChallengeResponse(
+    [property: AllowedValues("mfaRequired")] string Status,
+    string ChallengeToken,
+    DateTimeOffset ExpiresAt) : ISessionResult;
 
 /// <summary>Papel ativo do usuário.</summary>
-public sealed record RoleResponse(string Role, string? ModuleKey);
+public sealed record RoleResponse(
+    [property: AllowedValues(Roles.Member, Roles.Contributor, Roles.Reviewer, Roles.EditorialAdmin, Roles.PlatformAdmin)] string Role,
+    string? ModuleKey);
 
 /// <summary>Identidade atual.</summary>
-public sealed record MeResponse(string UserId, string Email, bool MfaEnabled, IReadOnlyList<RoleResponse> Roles);
+public sealed record MeResponse(
+    string UserId,
+    [property: EmailAddress] string Email,
+    bool MfaEnabled,
+    IReadOnlyList<RoleResponse> Roles);
 
 /// <summary>Segredo TOTP exibido uma única vez.</summary>
 public sealed record TotpEnrollmentResponse(string SharedKey, string AuthenticatorUri);

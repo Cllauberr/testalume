@@ -48,7 +48,7 @@ public sealed record TestCaseDetailsDto : IValidatableObject
 /// <summary>Registro de procedência. A API nunca acessa a URL.</summary>
 public sealed record SourceDto : IValidatableObject
 {
-    [Required, MaxLength(2048)]
+    [Required, MaxLength(2048), DataType(DataType.Url)]
     public required string Url { get; init; }
 
     [Required, MaxLength(200)]
@@ -137,15 +137,27 @@ public sealed record CategoryRequest
     public required bool IsPublishable { get; init; }
 }
 
-public record CategoryResponse(Guid CategoryId, string Name, string Slug, Guid? ParentCategoryId);
+/// <summary>Item da lista de categorias; <c>isPublishable</c> só vem com <c>includeUnpublished</c>.</summary>
+public interface ICategoryItem;
+
+public record CategoryResponse(Guid CategoryId, string Name, string Slug, Guid? ParentCategoryId) : ICategoryItem;
 
 public sealed record CategoryAdminResponse(Guid CategoryId, string Name, string Slug, Guid? ParentCategoryId, bool IsPublishable)
     : CategoryResponse(CategoryId, Name, Slug, ParentCategoryId);
 
 public sealed record PublicVersionResponse(
-    int Number, string Title, string Slug, string? Summary, string Language, DateTimeOffset UpdatedAt);
+    int Number,
+    string Title,
+    string Slug,
+    string? Summary,
+    [property: AllowedValues("pt-BR", "en-US")] string Language,
+    DateTimeOffset UpdatedAt);
 
-public record ResourceListItemResponse(Guid ResourceId, string ModuleKey, CategoryResponse Category, PublicVersionResponse Version);
+public record ResourceListItemResponse(
+    Guid ResourceId,
+    [property: AllowedValues(ModuleKeys.TestCaseLibrary)] string ModuleKey,
+    CategoryResponse Category,
+    PublicVersionResponse Version);
 
 public sealed record ResourceResponse(
     Guid ResourceId,
@@ -180,7 +192,12 @@ public sealed record SubmissionResponse(
     Guid SubmissionId, Guid ResourceId, int VersionNumber, VersionStatus VersionStatus, DateTimeOffset SubmittedAt);
 
 public sealed record QueueItemResponse(
-    Guid SubmissionId, Guid ResourceId, string ModuleKey, int VersionNumber, string Title, DateTimeOffset SubmittedAt);
+    Guid SubmissionId,
+    Guid ResourceId,
+    [property: AllowedValues(ModuleKeys.TestCaseLibrary)] string ModuleKey,
+    int VersionNumber,
+    string Title,
+    DateTimeOffset SubmittedAt);
 
 public sealed record ModerationSubmissionResponse(
     Guid SubmissionId,

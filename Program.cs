@@ -55,6 +55,18 @@ builder.Services.AddSwaggerGen(options =>
         }
     });
     options.IncludeXmlComments(Assembly.GetExecutingAssembly());
+    options.DescribeAllParametersInCamelCase();
+    options.SupportNonNullableReferenceTypes();
+    options.UseAllOfToExtendReferenceSchemas();
+    // Interfaces vazias marcam respostas com mais de uma forma.
+    options.UseOneOfForPolymorphism();
+    options.SelectSubTypesUsing(type => type.IsInterface
+        ? type.Assembly.GetTypes().Where(candidate => candidate.IsClass && candidate.IsAssignableTo(type))
+        : []);
+    // O contrato trata identificadores como textos opacos.
+    options.MapType<Guid>(() => new OpenApiSchema { Type = "string" });
+    options.SchemaFilter<ContractSchemaFilter>();
+    options.RequestBodyFilter<RequiredBodyFilter>();
 });
 
 var app = builder.Build();

@@ -31,11 +31,13 @@ public sealed class ResourcesController(
 
     [HttpPost]
     [MaxBody(MaxContentBytes)]
+    [ProducesResponseType<VersionResponse>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(CreateResourceRequest request, CancellationToken cancellationToken) =>
         DraftCreated(await authoring.CreateResourceAsync(request, User.Actor(), cancellationToken));
 
     [HttpPost("{resourceId:guid}/versions")]
     [MaxBody(MaxContentBytes)]
+    [ProducesResponseType<VersionResponse>(StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateVersion(Guid resourceId, VersionContentDto content, CancellationToken cancellationToken) =>
         DraftCreated(await authoring.CreateVersionAsync(resourceId, content, User.Actor(), cancellationToken));
 
@@ -51,6 +53,7 @@ public sealed class ResourcesController(
         WithETag(await authoring.UpdateDraftAsync(resourceId, versionNumber, content, ifMatch, User.Actor(), cancellationToken));
 
     [HttpPost("{resourceId:guid}/versions/{versionNumber:int:min(1)}/submissions")]
+    [ProducesResponseType<SubmissionResponse>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Submit(
         Guid resourceId, int versionNumber, [FromHeader(Name = "If-Match")] string? ifMatch,
         CancellationToken cancellationToken)
@@ -60,6 +63,7 @@ public sealed class ResourcesController(
     }
 
     [HttpPost("{resourceId:guid}/appeals")]
+    [ProducesResponseType<AppealResponse>(StatusCodes.Status201Created)]
     public async Task<IActionResult> AppealArchival(Guid resourceId, JustificationRequest request, CancellationToken cancellationToken)
     {
         var appeal = await appeals.AppealArchivalAsync(resourceId, request.Justification, User.Actor(), cancellationToken);
@@ -139,6 +143,7 @@ public sealed class ModerationController(ReviewService reviews, AppealService ap
         await reviews.DecideAsync(submissionId, ReviewDecision.Rejected, request.Justification, User.Actor(), cancellationToken);
 
     [HttpPost("submissions/{submissionId:guid}/appeals")]
+    [ProducesResponseType<AppealResponse>(StatusCodes.Status201Created)]
     public async Task<IActionResult> AppealRejection(
         Guid submissionId, JustificationRequest request, CancellationToken cancellationToken)
     {
@@ -163,12 +168,14 @@ public sealed class CategoriesController(CategoryService categories) : Controlle
 {
     [HttpGet]
     [AllowAnonymous]
+    [ProducesResponseType<PageResponse<ICategoryItem>>(StatusCodes.Status200OK)]
     public async Task<PageResponse<object>> List(
         string moduleKey, [FromQuery] CategoryQuery query, CancellationToken cancellationToken) =>
         await categories.ListAsync(
             moduleKey, query, User.Identity?.IsAuthenticated == true ? User.Actor() : null, cancellationToken);
 
     [HttpPost]
+    [ProducesResponseType<CategoryAdminResponse>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(string moduleKey, CategoryRequest request, CancellationToken cancellationToken)
     {
         var category = await categories.CreateAsync(moduleKey, request, User.Actor(), cancellationToken);
