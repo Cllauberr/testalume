@@ -12,6 +12,7 @@ public sealed class IdentityTests(ApiFactory factory)
 {
     private const string Sessions = "/api/v1/identity/sessions";
     private const string Me = "/api/v1/identity/me";
+    private const string Totp = "/api/v1/identity/me/mfa/totp";
 
     [Fact]
     public async Task Verified_account_becomes_member_and_can_end_its_session()
@@ -166,6 +167,105 @@ public sealed class IdentityTests(ApiFactory factory)
         var stored = await context.UserTokens.Select(t => t.Value!).ToListAsync();
         Assert.DoesNotContain(stored, value => value.Contains(key) || value.Contains(recovery));
     }
+
+    private sealed record MfaUser(TestUser User, string Key, string ActivationCode, string RecoveryCode);
+
+    private async Task<MfaUser> CreateMfaUserAsync()
+    {
+        var user = await factory.CreateUserAsync();
+        var enrollment = await (await user.Client.PostAsync(Totp, null).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        var key = enrollment.GetProperty("sharedKey").GetString()!;
+        var code = TestAccounts.Totp(key);
+        var confirmed = await (await user.Client.PostAsJsonAsync($"{Totp}/confirmations", new { code })
+            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        return new MfaUser(user, key, code, confirmed.GetProperty("recoveryCodes")[0].GetString()!);
+    }
+
+    private async Task<string> ChallengeAsync(MfaUser account) =>
+        (await factory.LoginAsync(account.User.Email)).GetProperty("challengeToken").GetString()!;
+
+    private async Task<List<string>> ChallengesAsync(MfaUser account, int count)
+    {
+        var challenges = new List<string>();
+        while (challenges.Count < count)
+        {
+            challenges.Add(await ChallengeAsync(account));
+        }
+
+        return challenges;
+    }
+
+    private Task<HttpResponseMessage> CompleteMfaAsync(string challengeToken, string code, string method = "totp") =>
+        factory.CreateClient().PostAsJsonAsync($"{Sessions}/mfa", new { challengeToken, code, method });
+
+    private Task<HttpResponseMessage> SignInAsync(string email, string password) =>
+        factory.CreateClient().PostAsJsonAsync(Sessions, new { email, password });
+
+    private async Task ExpireLockoutAsync(string email)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var expired = await context.Users
+            .Where(u => u.Email == email && u.LockoutEnd > DateTimeOffset.UtcNow)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.LockoutEnd, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        Assert.Equal(1, expired);
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_wrong_passwords_lock_the_account()
+    {
+        var user = await factory.CreateUserAsync();
+
+        // 401 em todas mostra que o limite por IP (429) não interferiu.
+        var failures = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => SignInAsync(user.Email, "wrong-password-value")));
+        Assert.All(failures, r => Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode));
+
+        var locked = await (await SignInAsync(user.Email, user.Password).EnsureStatusAsync(HttpStatusCode.Unauthorized)).ReadJsonAsync();
+        var unknown = await (await SignInAsync(TestAccounts.NewEmail(), user.Password)
+            .EnsureStatusAsync(HttpStatusCode.Unauthorized)).ReadJsonAsync();
+        Assert.Equal(WithoutTrace(unknown), WithoutTrace(locked));
+
+        await ExpireLockoutAsync(user.Email);
+        await factory.LoginAsync(user.Email);
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_wrong_second_factors_lock_the_account()
+    {
+        var account = await CreateMfaUserAsync();
+        var challenges = await ChallengesAsync(account, 22);
+
+        var failures = await Task.WhenAll(challenges.Take(20).Select((challenge, i) =>
+            CompleteMfaAsync(challenge, "not-a-code", i % 2 == 0 ? "totp" : "recoveryCode")));
+        Assert.All(failures, r => Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode));
+
+        await CompleteMfaAsync(challenges[20], TestAccounts.Totp(account.Key, 1)).EnsureStatusAsync(HttpStatusCode.Unauthorized);
+        await SignInAsync(account.User.Email, account.User.Password).EnsureStatusAsync(HttpStatusCode.Unauthorized);
+
+        await ExpireLockoutAsync(account.User.Email);
+        await CompleteMfaAsync(challenges[21], account.RecoveryCode, "recoveryCode").EnsureStatusAsync(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Correct_login_clears_previous_failures()
+    {
+        var user = await factory.CreateUserAsync();
+
+        for (var round = 0; round < 2; round++)
+        {
+            for (var attempt = 0; attempt < 4; attempt++)
+            {
+                await SignInAsync(user.Email, "wrong-password-value").EnsureStatusAsync(HttpStatusCode.Unauthorized);
+            }
+
+            await factory.LoginAsync(user.Email);
+        }
+    }
+
+    private static string WithoutTrace(System.Text.Json.JsonElement problem) => string.Join(
+        '\n', problem.EnumerateObject().Where(p => p.Name != "traceId").Select(p => p.ToString()));
 
     [Fact]
     public async Task Audit_records_cannot_be_changed()

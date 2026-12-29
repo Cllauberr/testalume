@@ -31,12 +31,18 @@ public sealed class SignInService(
 
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            await users.AccessFailedAsync(user);
+            await RegisterFailureAsync(user, cancellationToken);
             throw ApiException.Unauthorized();
         }
 
         if (await users.GetTwoFactorEnabledAsync(user))
         {
+            // Outras tentativas podem ter bloqueado a conta enquanto a senha era conferida.
+            if (!await Unlocked(user).AnyAsync(cancellationToken))
+            {
+                throw ApiException.Unauthorized();
+            }
+
             // O contador de falhas só zera após o segundo fator.
             var token = OpaqueToken.Create();
             var expiresAt = time.GetUtcNow() + ChallengeLifetime;
@@ -45,7 +51,11 @@ public sealed class SignInService(
             return new MfaChallengeResponse("mfaRequired", token, expiresAt);
         }
 
-        await users.ResetAccessFailedCountAsync(user);
+        if (!await AcceptAsync(user, cancellationToken))
+        {
+            throw ApiException.Unauthorized();
+        }
+
         var isAdmin = await context.ScopedRoleAssignments.AnyAsync(
             a => a.UserId == user.Id && a.RevokedAt == null && Roles.Administrative.Contains(a.Role), cancellationToken);
         return await tokens.CreateSessionAsync(user, false, isAdmin, cancellationToken);
@@ -72,11 +82,14 @@ public sealed class SignInService(
             : (await users.RedeemTwoFactorRecoveryCodeAsync(user, request.Code)).Succeeded;
         if (!valid)
         {
-            await users.AccessFailedAsync(user);
+            await RegisterFailureAsync(user, cancellationToken);
+        }
+
+        if (!valid || !await AcceptAsync(user, cancellationToken))
+        {
             throw ApiException.Unauthorized();
         }
 
-        await users.ResetAccessFailedCountAsync(user);
         return await tokens.CreateSessionAsync(user, true, false, cancellationToken);
     }
 
@@ -116,6 +129,30 @@ public sealed class SignInService(
         await KeepSessionAsync(user, session, cancellationToken);
         return new RecoveryCodesResponse(codes!.ToList());
     }
+
+    private IQueryable<AppUser> Unlocked(AppUser user)
+    {
+        var now = time.GetUtcNow();
+        return context.Users.Where(u => u.Id == user.Id && (u.LockoutEnd == null || u.LockoutEnd <= now));
+    }
+
+    // A contagem é feita pelo banco, em uma única atualização, para não perder tentativas simultâneas.
+    // Trocar o ConcurrencyStamp impede que o Identity regrave por cima a contagem que leu antes.
+    private Task<int> RegisterFailureAsync(AppUser user, CancellationToken cancellationToken)
+    {
+        var lockout = users.Options.Lockout;
+        DateTimeOffset? lockoutEnd = time.GetUtcNow() + lockout.DefaultLockoutTimeSpan;
+        return Unlocked(user).ExecuteUpdateAsync(set => set
+            .SetProperty(u => u.LockoutEnd, u => u.AccessFailedCount + 1 >= lockout.MaxFailedAccessAttempts ? lockoutEnd : u.LockoutEnd)
+            .SetProperty(u => u.AccessFailedCount, u => u.AccessFailedCount + 1 >= lockout.MaxFailedAccessAttempts ? 0 : u.AccessFailedCount + 1)
+            .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken);
+    }
+
+    // Zera a contagem e confirma o acerto só se a conta não tiver sido bloqueada nesse meio-tempo.
+    private async Task<bool> AcceptAsync(AppUser user, CancellationToken cancellationToken) =>
+        await Unlocked(user).ExecuteUpdateAsync(set => set
+            .SetProperty(u => u.AccessFailedCount, 0)
+            .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken) == 1;
 
     private async Task<bool> VerifyTotpAsync(AppUser user, string code)
     {
