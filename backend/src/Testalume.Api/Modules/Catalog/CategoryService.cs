@@ -7,7 +7,7 @@ using Testalume.Modules.Catalog.Domain;
 
 namespace Testalume.Modules.Catalog;
 
-public sealed class CategoryService(TestalumeDbContext context, IAccessService access)
+public sealed class CategoryService(TestalumeDbContext context, IAccessService access, ModuleKeys modules)
 {
     public async Task<PageResponse<object>> ListAsync(
         string moduleKey, CategoryQuery query, Actor? actor, CancellationToken cancellationToken)
@@ -69,9 +69,9 @@ public sealed class CategoryService(TestalumeDbContext context, IAccessService a
     private static CategoryAdminResponse ToAdminResponse(Category c) =>
         new(c.Id, c.Name, c.Slug, c.ParentCategoryId, c.IsPublishable);
 
-    private static void EnsureModule(string moduleKey)
+    private void EnsureModule(string moduleKey)
     {
-        if (!ModuleKeys.IsKnown(moduleKey))
+        if (!modules.IsKnown(moduleKey))
         {
             throw ApiException.NotFound();
         }

@@ -6,7 +6,7 @@ using Testalume.Modules.Catalog.Domain;
 namespace Testalume.Modules.Catalog;
 
 /// <summary>Leitura pública: apenas a versão publicada vigente de recurso ativo em categoria publicável.</summary>
-public sealed class PublicCatalogService(TestalumeDbContext context)
+public sealed class PublicCatalogService(TestalumeDbContext context, ContentMapper mapper)
 {
     public async Task<PageResponse<ResourceListItemResponse>> SearchAsync(
         SearchQuery query, CancellationToken cancellationToken)
@@ -45,12 +45,15 @@ public sealed class PublicCatalogService(TestalumeDbContext context)
 
     public async Task<ResourceResponse> GetAsync(Guid resourceId, CancellationToken cancellationToken)
     {
-        var row = await Published().SingleOrDefaultAsync(x => x.Resource.Id == resourceId, cancellationToken)
+        var found = await Published()
+            .Where(x => x.Resource.Id == resourceId)
+            .Select(x => new { Row = x, x.Version.Details })
+            .SingleOrDefaultAsync(cancellationToken)
             ?? throw ApiException.NotFound();
-        var item = ToListItem(row);
+        var item = ToListItem(found.Row);
         return new ResourceResponse(
             item.ResourceId, item.ModuleKey, item.Category, item.Version,
-            ContentMapper.Details(row.Version), ContentMapper.Sources(row.Version));
+            mapper.Details(found.Details!, item.ModuleKey), ContentMapper.Sources(found.Row.Version));
     }
 
     private IQueryable<PublishedRow> Published() =>

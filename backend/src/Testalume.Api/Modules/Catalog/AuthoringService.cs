@@ -10,7 +10,8 @@ namespace Testalume.Modules.Catalog;
 public sealed record VersionResult(VersionResponse Body, string ETag);
 
 /// <summary>Rascunhos, submissões e contribuições do autor.</summary>
-public sealed class AuthoringService(TestalumeDbContext context, IAccessService access, TimeProvider time)
+public sealed class AuthoringService(
+    TestalumeDbContext context, IAccessService access, ContentMapper mapper, TimeProvider time)
 {
     public async Task<VersionResult> CreateResourceAsync(
         CreateResourceRequest request, Actor actor, CancellationToken cancellationToken)
@@ -29,7 +30,7 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
             CreatedAt = time.GetUtcNow()
         };
         context.Resources.Add(resource);
-        return await AddDraftAsync(resource.Id, 1, request.InitialVersion, actor, cancellationToken);
+        return await AddDraftAsync(resource, 1, request.InitialVersion, actor, cancellationToken);
     }
 
     public async Task<VersionResult> CreateVersionAsync(
@@ -58,14 +59,14 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
         }
 
         var number = await versions.MaxAsync(v => v.Number, cancellationToken) + 1;
-        return await AddDraftAsync(resourceId, number, content, actor, cancellationToken);
+        return await AddDraftAsync(resource, number, content, actor, cancellationToken);
     }
 
     public async Task<VersionResult> GetVersionAsync(
         Guid resourceId, int number, Actor actor, CancellationToken cancellationToken)
     {
         var (version, _) = await FindVisibleAsync(resourceId, number, actor, cancellationToken);
-        return await ToResultAsync(version, cancellationToken);
+        return await ToResultAsync(version, version.Resource!.ModuleKey, cancellationToken);
     }
 
     public async Task<VersionResult> UpdateDraftAsync(
@@ -74,9 +75,9 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
     {
         var version = await FindOwnDraftAsync(
             resourceId, number, ifMatch, actor, Permissions.ResourceEditOwn, cancellationToken);
-        ContentMapper.Apply(version, content, time.GetUtcNow());
+        mapper.Apply(version, version.Resource!.ModuleKey, content, time.GetUtcNow());
         await SaveDraftAsync(cancellationToken);
-        return await ToResultAsync(version, cancellationToken);
+        return await ToResultAsync(version, version.Resource.ModuleKey, cancellationToken);
     }
 
     public async Task<SubmissionResponse> SubmitAsync(
@@ -148,21 +149,21 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
     public static string ETag(ResourceVersion version) => $"\"{version.Revision:N}\"";
 
     private async Task<VersionResult> AddDraftAsync(
-        Guid resourceId, int number, VersionContentDto content, Actor actor, CancellationToken cancellationToken)
+        CatalogResource resource, int number, VersionContentDto content, Actor actor, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var version = new ResourceVersion { ResourceId = resourceId, Number = number, CreatedAt = now };
-        ContentMapper.Apply(version, content, now);
+        var version = new ResourceVersion { ResourceId = resource.Id, Number = number, CreatedAt = now };
+        mapper.Apply(version, resource.ModuleKey, content, now);
         version.Contributors.Add(new VersionContributor
         {
-            ResourceId = resourceId,
+            ResourceId = resource.Id,
             VersionNumber = number,
             UserId = actor.Id,
             IsPrimary = true
         });
         context.ResourceVersions.Add(version);
         await context.SaveChangesAsync(cancellationToken);
-        return await ToResultAsync(version, cancellationToken);
+        return await ToResultAsync(version, resource.ModuleKey, cancellationToken);
     }
 
     private async Task<(ResourceVersion Version, bool IsContributor)> FindVisibleAsync(
@@ -170,6 +171,7 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
     {
         var version = await context.ResourceVersions
             .Include(v => v.Resource)
+            .Include(v => v.Details)
             .Include(v => v.Contributors)
             .SingleOrDefaultAsync(v => v.ResourceId == resourceId && v.Number == number, cancellationToken)
             ?? throw ApiException.NotFound();
@@ -231,7 +233,8 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
         }
     }
 
-    private async Task<VersionResult> ToResultAsync(ResourceVersion version, CancellationToken cancellationToken)
+    private async Task<VersionResult> ToResultAsync(
+        ResourceVersion version, string moduleKey, CancellationToken cancellationToken)
     {
         var feedback = await (
                 from review in context.ReviewEvents.AsNoTracking()
@@ -241,7 +244,8 @@ public sealed class AuthoringService(TestalumeDbContext context, IAccessService 
                 select new ReviewFeedbackResponse(review.Decision, review.Comment, review.CreatedAt))
             .ToListAsync(cancellationToken);
         var body = new VersionResponse(
-            version.ResourceId, version.Number, version.Status, ContentMapper.Content(version), version.UpdatedAt, feedback);
+            version.ResourceId, version.Number, version.Status, mapper.Content(version, moduleKey), version.UpdatedAt,
+            feedback);
         return new VersionResult(body, ETag(version));
     }
 }

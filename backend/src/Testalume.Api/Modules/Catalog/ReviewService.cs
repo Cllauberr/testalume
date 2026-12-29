@@ -8,7 +8,8 @@ using Testalume.Modules.Catalog.Domain;
 namespace Testalume.Modules.Catalog;
 
 /// <summary>Fila editorial e decisões sobre submissões.</summary>
-public sealed class ReviewService(TestalumeDbContext context, IAccessService access, TimeProvider time)
+public sealed class ReviewService(
+    TestalumeDbContext context, IAccessService access, ContentMapper mapper, TimeProvider time)
 {
     public async Task<PageResponse<QueueItemResponse>> QueueAsync(
         QueueQuery query, Actor actor, CancellationToken cancellationToken)
@@ -50,7 +51,7 @@ public sealed class ReviewService(TestalumeDbContext context, IAccessService acc
 
         return new ModerationSubmissionResponse(
             submission.Id, submission.ResourceId, submission.VersionNumber, version.Status, submission.SubmittedAt,
-            ContentMapper.Content(version), canDecide);
+            mapper.Content(version, module), canDecide);
     }
 
     public async Task<ReviewDecisionResponse> DecideAsync(
@@ -121,6 +122,7 @@ public sealed class ReviewService(TestalumeDbContext context, IAccessService acc
         var submission = await context.Submissions
             .Include(s => s.Version!).ThenInclude(v => v.Resource)
             .Include(s => s.Version!).ThenInclude(v => v.Contributors)
+            .Include(s => s.Version!).ThenInclude(v => v.Details)
             .SingleOrDefaultAsync(s => s.Id == submissionId, cancellationToken)
             ?? throw ApiException.NotFound();
         var scope = await access.ScopeAsync(actor, Permissions.ReviewQueueRead, cancellationToken);

@@ -4,46 +4,8 @@ using Testalume.Modules.Catalog.Domain;
 
 namespace Testalume.Modules.Catalog;
 
-/// <summary>Passo ordenado de um caso de teste.</summary>
-public sealed record TestCaseStepDto
-{
-    [Range(1, 100)]
-    public required int Order { get; init; }
-
-    [Required, MaxLength(2000)]
-    public required string Action { get; init; }
-
-    [Required, MaxLength(2000)]
-    public required string ExpectedResult { get; init; }
-}
-
-/// <summary>Detalhes tipados da TestCase Library.</summary>
-public sealed record TestCaseDetailsDto : IValidatableObject
-{
-    [Required, AllowedValues("test-case")]
-    public required string Kind { get; init; }
-
-    [MaxLength(25)]
-    public IReadOnlyList<string> Preconditions { get; init; } = [];
-
-    [Required, MinLength(1), MaxLength(100)]
-    public required IReadOnlyList<TestCaseStepDto> Steps { get; init; }
-
-    public required TestCasePriority Priority { get; init; }
-
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-    {
-        if (Preconditions is null || Preconditions.Any(p => string.IsNullOrWhiteSpace(p) || p.Length > 1000))
-        {
-            yield return new ValidationResult("Each precondition must have 1 to 1000 characters.", ["preconditions"]);
-        }
-
-        if (Steps is not null && !Steps.Select((step, index) => step?.Order == index + 1).All(ok => ok))
-        {
-            yield return new ValidationResult("Steps must be ordered sequentially starting at 1.", ["steps"]);
-        }
-    }
-}
+/// <summary>Detalhes próprios do módulo; cada módulo define o seu formato.</summary>
+public abstract record VersionDetailsDto;
 
 /// <summary>Registro de procedência. A API nunca acessa a URL.</summary>
 public sealed record SourceDto : IValidatableObject
@@ -92,8 +54,8 @@ public sealed record VersionContentDto : IValidatableObject
     [MaxLength(500)]
     public string? ChangeSummary { get; init; }
 
-    [Required]
-    public required TestCaseDetailsDto Details { get; init; }
+    [Required, ValidateRuntimeType]
+    public required VersionDetailsDto Details { get; init; }
 
     [MaxLength(20)]
     public IReadOnlyList<SourceDto> Sources { get; init; } = [];
@@ -114,7 +76,7 @@ public sealed record VersionContentDto : IValidatableObject
 /// <summary>Novo recurso com o primeiro rascunho.</summary>
 public sealed record CreateResourceRequest
 {
-    [Required, AllowedValues(ModuleKeys.TestCaseLibrary)]
+    [Required, KnownModule]
     public required string ModuleKey { get; init; }
 
     public required Guid CategoryId { get; init; }
@@ -155,7 +117,7 @@ public sealed record PublicVersionResponse(
 
 public record ResourceListItemResponse(
     Guid ResourceId,
-    [property: AllowedValues(ModuleKeys.TestCaseLibrary)] string ModuleKey,
+    [property: KnownModule] string ModuleKey,
     CategoryResponse Category,
     PublicVersionResponse Version);
 
@@ -164,7 +126,7 @@ public sealed record ResourceResponse(
     string ModuleKey,
     CategoryResponse Category,
     PublicVersionResponse Version,
-    TestCaseDetailsDto Details,
+    VersionDetailsDto Details,
     IReadOnlyList<SourceDto> Sources)
     : ResourceListItemResponse(ResourceId, ModuleKey, Category, Version);
 
@@ -194,7 +156,7 @@ public sealed record SubmissionResponse(
 public sealed record QueueItemResponse(
     Guid SubmissionId,
     Guid ResourceId,
-    [property: AllowedValues(ModuleKeys.TestCaseLibrary)] string ModuleKey,
+    [property: KnownModule] string ModuleKey,
     int VersionNumber,
     string Title,
     DateTimeOffset SubmittedAt);
@@ -268,7 +230,7 @@ public sealed class SearchQuery : PageQuery
     [MaxLength(100)]
     public string? Q { get; init; }
 
-    [AllowedValues(null, ModuleKeys.TestCaseLibrary)]
+    [KnownModule]
     public string? ModuleKey { get; init; }
 
     public Guid? CategoryId { get; init; }
@@ -288,7 +250,7 @@ public sealed class ContributionQuery : PageQuery
 
 public sealed class QueueQuery : PageQuery
 {
-    [AllowedValues(null, ModuleKeys.TestCaseLibrary)]
+    [KnownModule]
     public string? ModuleKey { get; init; }
 }
 

@@ -10,6 +10,7 @@ using Testalume.Infrastructure.Persistence;
 using Testalume.Modules.Authorization;
 using Testalume.Modules.Authorization.Domain;
 using Testalume.Modules.Catalog.Domain;
+using Testalume.Modules.TestCases.Domain;
 
 namespace Testalume.IntegrationTests;
 
@@ -480,7 +481,8 @@ public sealed class LibraryFlowTests(ApiFactory factory)
             Language = "pt-BR",
             CreatedAt = now,
             UpdatedAt = now,
-            PublishedAt = now
+            PublishedAt = now,
+            Details = new TestCaseDetails()
         });
         resource.PublishedVersionNumber = 2;
         resource.Revision = Guid.NewGuid();

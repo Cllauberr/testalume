@@ -46,20 +46,31 @@ internal sealed class ResourceVersionConfiguration : IEntityTypeConfiguration<Re
         builder.HasKey(v => new { v.ResourceId, v.Number });
         builder.Property(v => v.Status).HasConversion<string>();
         builder.Property(v => v.Origin).HasConversion<string>();
-        builder.Property(v => v.Priority).HasConversion<string>();
         builder.Property(v => v.Title).HasMaxLength(200);
         builder.Property(v => v.Summary).HasMaxLength(2000);
         builder.Property(v => v.ChangeSummary).HasMaxLength(500);
         builder.Property(v => v.Revision).IsConcurrencyToken();
-        builder.OwnsMany(v => v.Steps, steps => steps.ToJson());
         builder.OwnsMany(v => v.Sources, sources => sources.ToJson());
         builder.HasIndex(v => v.ResourceId, OneOpenVersionIndex)
             .IsUnique()
             .HasFilter("\"Status\" IN ('Draft', 'InReview')");
         builder.HasOne(v => v.Resource).WithMany().HasForeignKey(v => v.ResourceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(v => v.Details).WithOne()
+            .HasForeignKey<VersionDetails>(d => new { d.ResourceId, d.VersionNumber })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(v => v.Contributors).WithOne()
             .HasForeignKey(c => new { c.ResourceId, c.VersionNumber })
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class VersionDetailsConfiguration : IEntityTypeConfiguration<VersionDetails>
+{
+    public void Configure(EntityTypeBuilder<VersionDetails> builder)
+    {
+        // Uma tabela por módulo, sem tabela comum.
+        builder.UseTpcMappingStrategy();
+        builder.HasKey(d => new { d.ResourceId, d.VersionNumber });
     }
 }
 

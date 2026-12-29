@@ -4,9 +4,9 @@ using Testalume.Modules.Catalog.Domain;
 
 namespace Testalume.Modules.Catalog;
 
-internal static class ContentMapper
+public sealed class ContentMapper(IEnumerable<ContentModule> modules)
 {
-    public static void Apply(ResourceVersion version, VersionContentDto content, DateTimeOffset now)
+    public void Apply(ResourceVersion version, string moduleKey, VersionContentDto content, DateTimeOffset now)
     {
         version.Title = content.Title.Trim();
         version.Slug = Slugify(version.Title);
@@ -15,11 +15,7 @@ internal static class ContentMapper
         version.Origin = content.Origin;
         version.AiAssisted = content.AiAssisted;
         version.ChangeSummary = content.ChangeSummary;
-        version.Priority = content.Details.Priority;
-        version.Preconditions = content.Details.Preconditions.ToList();
-        version.Steps = content.Details.Steps
-            .Select(s => new TestStep { Order = s.Order, Action = s.Action, ExpectedResult = s.ExpectedResult })
-            .ToList();
+        version.Details = Module(moduleKey).Write(content.Details, version.Details);
         version.Sources = content.Sources
             .Select(s => new VersionSource
             {
@@ -36,7 +32,8 @@ internal static class ContentMapper
         version.Revision = Guid.NewGuid();
     }
 
-    public static VersionContentDto Content(ResourceVersion version) => new()
+    /// <summary>Exige <see cref="ResourceVersion.Details"/> carregado.</summary>
+    public VersionContentDto Content(ResourceVersion version, string moduleKey) => new()
     {
         Title = version.Title,
         Summary = version.Summary,
@@ -44,19 +41,11 @@ internal static class ContentMapper
         ChangeSummary = version.ChangeSummary,
         Origin = version.Origin,
         AiAssisted = version.AiAssisted,
-        Details = Details(version),
+        Details = Details(version.Details!, moduleKey),
         Sources = Sources(version)
     };
 
-    public static TestCaseDetailsDto Details(ResourceVersion version) => new()
-    {
-        Kind = "test-case",
-        Priority = version.Priority,
-        Preconditions = version.Preconditions,
-        Steps = version.Steps.OrderBy(s => s.Order)
-            .Select(s => new TestCaseStepDto { Order = s.Order, Action = s.Action, ExpectedResult = s.ExpectedResult })
-            .ToList()
-    };
+    public VersionDetailsDto Details(VersionDetails details, string moduleKey) => Module(moduleKey).Read(details);
 
     public static List<SourceDto> Sources(ResourceVersion version) => version.Sources
         .Select(s => new SourceDto
@@ -90,4 +79,6 @@ internal static class ContentMapper
         var slug = builder.ToString().Trim('-');
         return slug.Length == 0 ? "item" : slug;
     }
+
+    private ContentModule Module(string key) => modules.Single(m => m.Key == key);
 }

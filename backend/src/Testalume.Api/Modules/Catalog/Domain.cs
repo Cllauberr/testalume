@@ -6,8 +6,6 @@ public enum Availability { Active, Archived, EmergencyBlocked }
 
 public enum ContentOrigin { Original, External }
 
-public enum TestCasePriority { P0, P1, P2, P3 }
-
 public enum ReviewDecision { ChangesRequested, Approved, Rejected }
 
 public enum AppealTarget { Rejection, Archival }
@@ -50,9 +48,7 @@ public sealed class ResourceVersion
     public ContentOrigin Origin { get; set; }
     public bool AiAssisted { get; set; }
     public string? ChangeSummary { get; set; }
-    public TestCasePriority Priority { get; set; }
-    public List<string> Preconditions { get; set; } = [];
-    public List<TestStep> Steps { get; set; } = [];
+    public VersionDetails? Details { get; set; }
     public List<VersionSource> Sources { get; set; } = [];
     public required DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -61,11 +57,11 @@ public sealed class ResourceVersion
     public List<VersionContributor> Contributors { get; init; } = [];
 }
 
-public sealed class TestStep
+/// <summary>Conteúdo próprio do módulo, um por versão. Cada módulo deriva a sua entidade, com tabela própria.</summary>
+public abstract class VersionDetails
 {
-    public int Order { get; set; }
-    public string Action { get; set; } = string.Empty;
-    public string ExpectedResult { get; set; } = string.Empty;
+    public Guid ResourceId { get; init; }
+    public int VersionNumber { get; init; }
 }
 
 public sealed class VersionSource

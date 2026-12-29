@@ -5,7 +5,7 @@ using Testalume.Modules.Authorization.Domain;
 namespace Testalume.Modules.Authorization;
 
 /// <summary>Concessões administrativas feitas fora da API pública, sempre auditadas.</summary>
-public sealed class GrantService(TestalumeDbContext context, TimeProvider time)
+public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules, TimeProvider time)
 {
     public async Task GrantRoleAsync(
         string email, string role, string? moduleKey, string justification, CancellationToken cancellationToken = default)
@@ -16,7 +16,7 @@ public sealed class GrantService(TestalumeDbContext context, TimeProvider time)
             throw new ArgumentException($"Unknown or automatic role: {role}.");
         }
 
-        if (role == Roles.PlatformAdmin ? moduleKey is not null : !ModuleKeys.IsKnown(moduleKey))
+        if (role == Roles.PlatformAdmin ? moduleKey is not null : !modules.IsKnown(moduleKey))
         {
             throw new ArgumentException("PlatformAdmin is global; other roles require a known module.");
         }
@@ -131,9 +131,9 @@ public sealed class GrantService(TestalumeDbContext context, TimeProvider time)
 
     private static void Validate(string justification) => ArgumentException.ThrowIfNullOrWhiteSpace(justification);
 
-    private static void ValidatePermission(string permission, string moduleKey)
+    private void ValidatePermission(string permission, string moduleKey)
     {
-        if (!Permissions.IndividuallyGrantable.Contains(permission) || !ModuleKeys.IsKnown(moduleKey))
+        if (!Permissions.IndividuallyGrantable.Contains(permission) || !modules.IsKnown(moduleKey))
         {
             throw new ArgumentException("Only review and appeal permissions are individual, within a known module.");
         }

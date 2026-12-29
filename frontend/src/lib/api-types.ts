@@ -631,13 +631,18 @@ export interface components {
             expectedResult: string;
         };
         TestCaseDetails: {
-            /** @constant */
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
             kind: "test-case";
             preconditions?: string[];
             steps: components["schemas"]["TestCaseStep"][];
             /** @enum {string} */
             priority: "P0" | "P1" | "P2" | "P3";
         };
+        /** @description Conteúdo próprio do módulo; `kind` indica o formato e deve corresponder ao módulo do recurso. */
+        VersionDetails: components["schemas"]["TestCaseDetails"];
         VersionContent: {
             /**
              * @description External exige ao menos uma fonte na submissão.
@@ -650,7 +655,7 @@ export interface components {
             summary?: string | null;
             language: components["schemas"]["Language"];
             changeSummary?: string | null;
-            details: components["schemas"]["TestCaseDetails"];
+            details: components["schemas"]["VersionDetails"];
             sources?: components["schemas"]["Source"][];
         };
         CreateResourceRequest: {
@@ -689,7 +694,7 @@ export interface components {
             version: components["schemas"]["PublicVersion"];
         };
         ResourceResponse: components["schemas"]["ResourceListItemResponse"] & {
-            details: components["schemas"]["TestCaseDetails"];
+            details: components["schemas"]["VersionDetails"];
             sources: components["schemas"]["Source"][];
         };
         /** @description Sem identidade do revisor. */

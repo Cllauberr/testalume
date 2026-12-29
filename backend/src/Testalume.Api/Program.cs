@@ -7,6 +7,7 @@ using Testalume.Infrastructure.Persistence;
 using Testalume.Modules.Authorization;
 using Testalume.Modules.Identity;
 using Testalume.Modules.Catalog;
+using Testalume.Modules.TestCases;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,7 @@ builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<GrantService>();
 builder.Services.AddCatalogModule();
+builder.Services.AddSingleton<ContentModule, TestCaseModule>();
 
 builder.Services.AddSwaggerGen(options =>
 {
