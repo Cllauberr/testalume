@@ -495,7 +495,7 @@ paths:
       x-authorization: { permission: null, rules: "Desafio de curta duração e uso único." }
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MfaLoginRequest' } } } }
       responses:
-        '200': { $ref: '#/components/responses/SessionResult' }
+        '200': { $ref: '#/components/responses/SessionTokens' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -510,7 +510,7 @@ paths:
       x-authorization: { permission: null, rules: "Somente BFF; reutilização revoga a família." }
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } } }
       responses:
-        '200': { $ref: '#/components/responses/SessionResult' }
+        '200': { $ref: '#/components/responses/SessionTokens' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -596,11 +596,11 @@ components:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: "Enviado pelo BFF; sem snapshot de permissões." }
 
   parameters:
-    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-    PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    Page: { name: page, in: query, schema: { type: integer, format: int32, minimum: 1, default: 1 } }
+    PageSize: { name: pageSize, in: query, schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 20 } }
     ResourceId: { name: resourceId, in: path, required: true, schema: { type: string } }
     SubmissionId: { name: submissionId, in: path, required: true, schema: { type: string } }
-    VersionNumber: { name: versionNumber, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    VersionNumber: { name: versionNumber, in: path, required: true, schema: { type: integer, format: int32, minimum: 1 } }
     ModuleKey: { name: moduleKey, in: path, required: true, schema: { $ref: '#/components/schemas/ModuleKey' } }
     IfMatch: { name: If-Match, in: header, required: true, description: "ETag forte; `*` é recusado; ausente responde 428.", schema: { type: string } }
 
@@ -633,6 +633,7 @@ components:
       headers: { Location: { $ref: '#/components/headers/Location' } }
       content: { application/json: { schema: { $ref: '#/components/schemas/AppealResponse' } } }
     AvailabilityChanged: { description: Disponibilidade atual., content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityResponse' } } } }
+    SessionTokens: { description: Tokens para o BFF., content: { application/json: { schema: { $ref: '#/components/schemas/SessionTokens' } } } }
     SessionResult:
       description: Tokens para o BFF, ou desafio de MFA.
       content:
@@ -676,17 +677,17 @@ components:
       properties:
         url: { type: string, format: uri, pattern: '^https?://', maxLength: 2048, description: A API nunca acessa esta URL. }
         title: { type: string, minLength: 1, maxLength: 200 }
-        publisher: { type: string, maxLength: 200 }
-        author: { type: string, maxLength: 200 }
+        publisher: { type: [string, 'null'], maxLength: 200 }
+        author: { type: [string, 'null'], maxLength: 200 }
         accessedAt: { $ref: '#/components/schemas/Timestamp' }
-        sourceVersion: { type: string, maxLength: 200 }
-        license: { type: string, maxLength: 200 }
+        sourceVersion: { type: [string, 'null'], maxLength: 200 }
+        license: { type: [string, 'null'], maxLength: 200 }
     TestCaseStep:
       type: object
       additionalProperties: false
       required: [order, action, expectedResult]
       properties:
-        order: { type: integer, minimum: 1, description: Único e sequencial a partir de 1. }
+        order: { type: integer, format: int32, minimum: 1, description: Único e sequencial a partir de 1. }
         action: { type: string, minLength: 1, maxLength: 2000 }
         expectedResult: { type: string, minLength: 1, maxLength: 2000 }
     TestCaseDetails:
@@ -706,9 +707,9 @@ components:
         origin: { type: string, enum: [Original, External], description: "External exige ao menos uma fonte na submissão." }
         aiAssisted: { type: boolean, description: "Declarado pelo autor; não dispensa revisão humana." }
         title: { type: string, minLength: 1, maxLength: 200 }
-        summary: { type: string, maxLength: 2000 }
+        summary: { type: [string, 'null'], maxLength: 2000 }
         language: { $ref: '#/components/schemas/Language' }
-        changeSummary: { type: string, maxLength: 500 }
+        changeSummary: { type: [string, 'null'], maxLength: 500 }
         details: { $ref: '#/components/schemas/TestCaseDetails' }
         sources: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/Source' } }
     CreateResourceRequest:
@@ -722,7 +723,7 @@ components:
 
     CategorySummary:
       type: object
-      required: [categoryId, name, slug]
+      required: [categoryId, name, slug, parentCategoryId]
       properties:
         categoryId: { type: string }
         name: { type: string }
@@ -744,12 +745,12 @@ components:
 
     PublicVersion:
       type: object
-      required: [number, title, slug, language, updatedAt]
+      required: [number, title, slug, summary, language, updatedAt]
       properties:
-        number: { type: integer, minimum: 1 }
+        number: { type: integer, format: int32, minimum: 1 }
         title: { type: string }
         slug: { type: string }
-        summary: { type: string }
+        summary: { type: [string, 'null'] }
         language: { $ref: '#/components/schemas/Language' }
         updatedAt: { $ref: '#/components/schemas/Timestamp' }
     ResourceListItemResponse:
@@ -772,27 +773,27 @@ components:
     ReviewFeedback:
       type: object
       description: Sem identidade do revisor.
-      required: [decision, decidedAt]
+      required: [decision, comment, decidedAt]
       properties:
         decision: { type: string, enum: [ChangesRequested, Approved, Rejected] }
-        comment: { type: string }
+        comment: { type: [string, 'null'] }
         decidedAt: { $ref: '#/components/schemas/Timestamp' }
     VersionResponse:
       type: object
       required: [resourceId, versionNumber, versionStatus, content, updatedAt, reviewFeedback]
       properties:
         resourceId: { type: string }
-        versionNumber: { type: integer }
+        versionNumber: { type: integer, format: int32 }
         versionStatus: { $ref: '#/components/schemas/VersionStatus' }
         content: { $ref: '#/components/schemas/VersionContent' }
         updatedAt: { $ref: '#/components/schemas/Timestamp' }
         reviewFeedback: { type: array, items: { $ref: '#/components/schemas/ReviewFeedback' } }
     ContributionItem:
       type: object
-      required: [resourceId, versionNumber, title, versionStatus, availability]
+      required: [resourceId, versionNumber, title, versionStatus, availability, submissionId, appealStatus]
       properties:
         resourceId: { type: string }
-        versionNumber: { type: integer }
+        versionNumber: { type: integer, format: int32 }
         title: { type: string }
         versionStatus: { $ref: '#/components/schemas/VersionStatus' }
         availability: { $ref: '#/components/schemas/Availability' }
@@ -804,7 +805,7 @@ components:
       properties:
         submissionId: { type: string }
         resourceId: { type: string }
-        versionNumber: { type: integer }
+        versionNumber: { type: integer, format: int32 }
         versionStatus: { $ref: '#/components/schemas/VersionStatus' }
         submittedAt: { $ref: '#/components/schemas/Timestamp' }
     QueueItem:
@@ -814,7 +815,7 @@ components:
         submissionId: { type: string }
         resourceId: { type: string }
         moduleKey: { $ref: '#/components/schemas/ModuleKey' }
-        versionNumber: { type: integer }
+        versionNumber: { type: integer, format: int32 }
         title: { type: string }
         submittedAt: { $ref: '#/components/schemas/Timestamp' }
     ModerationSubmissionResponse:
@@ -823,7 +824,7 @@ components:
       properties:
         submissionId: { type: string }
         resourceId: { type: string }
-        versionNumber: { type: integer }
+        versionNumber: { type: integer, format: int32 }
         versionStatus: { $ref: '#/components/schemas/VersionStatus' }
         submittedAt: { $ref: '#/components/schemas/Timestamp' }
         content: { $ref: '#/components/schemas/VersionContent' }
@@ -837,7 +838,7 @@ components:
     OptionalComment:
       type: object
       additionalProperties: false
-      properties: { comment: { type: string, maxLength: 2000 } }
+      properties: { comment: { type: [string, 'null'], maxLength: 2000 } }
     Justification:
       type: object
       additionalProperties: false
@@ -867,7 +868,7 @@ components:
         reason: { type: string, minLength: 1, maxLength: 2000 }
     AppealResponse:
       type: object
-      required: [appealId, resourceId, target, status, justification, createdAt]
+      required: [appealId, resourceId, submissionId, target, status, justification, createdAt]
       properties:
         appealId: { type: string }
         resourceId: { type: string }
@@ -888,8 +889,8 @@ components:
       type: object
       required: [page, pageSize, hasNext]
       properties:
-        page: { type: integer }
-        pageSize: { type: integer }
+        page: { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
         hasNext: { type: boolean }
     ResourcePage:
       allOf:
@@ -910,7 +911,12 @@ components:
     CategoryPage:
       allOf:
         - { $ref: '#/components/schemas/PageInfo' }
-        - { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CategorySummary' } } } }
+        - { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CategoryItem' } } } }
+    CategoryItem:
+      description: "Com `includeUnpublished=true`, o item é CategoryAdminResponse."
+      anyOf:
+        - { $ref: '#/components/schemas/CategorySummary' }
+        - { $ref: '#/components/schemas/CategoryAdminResponse' }
 
     Credentials:
       type: object
@@ -958,7 +964,7 @@ components:
         method: { type: string, enum: [totp, recoveryCode] }
     SessionTokens:
       type: object
-      required: [status, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt]
+      required: [status, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, mfaEnrollmentRequired]
       properties:
         status: { type: string, const: authenticated }
         accessToken: { type: string }
@@ -984,7 +990,7 @@ components:
           type: array
           items:
             type: object
-            required: [role]
+            required: [role, moduleKey]
             properties:
               role: { type: string, enum: [Member, Contributor, Reviewer, EditorialAdmin, PlatformAdmin] }
               moduleKey: { type: [string, 'null'] }

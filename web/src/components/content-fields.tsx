@@ -23,7 +23,7 @@ export function ContentFields({ content }: { content?: Content }) {
       </label>
       <label>
         Resumo
-        <textarea name="summary" maxLength={2000} defaultValue={content?.summary} />
+        <textarea name="summary" maxLength={2000} defaultValue={content?.summary ?? undefined} />
       </label>
       <div className="row">
         <label>
@@ -97,7 +97,7 @@ export function ContentFields({ content }: { content?: Content }) {
             </label>
             <label>
               Licença
-              <input name="sourceLicense" maxLength={200} defaultValue={source.license} />
+              <input name="sourceLicense" maxLength={200} defaultValue={source.license ?? undefined} />
             </label>
             <input type="hidden" name="sourcePublisher" value={source.publisher ?? ""} />
             <input type="hidden" name="sourceAuthor" value={source.author ?? ""} />
@@ -115,7 +115,7 @@ export function ContentFields({ content }: { content?: Content }) {
 
       <label>
         Resumo da alteração
-        <input name="changeSummary" maxLength={500} defaultValue={content?.changeSummary} />
+        <input name="changeSummary" maxLength={500} defaultValue={content?.changeSummary ?? undefined} />
       </label>
     </>
   );

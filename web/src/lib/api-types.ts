@@ -615,14 +615,17 @@ export interface components {
              */
             url: string;
             title: string;
-            publisher?: string;
-            author?: string;
+            publisher?: string | null;
+            author?: string | null;
             accessedAt: components["schemas"]["Timestamp"];
-            sourceVersion?: string;
-            license?: string;
+            sourceVersion?: string | null;
+            license?: string | null;
         };
         TestCaseStep: {
-            /** @description Único e sequencial a partir de 1. */
+            /**
+             * Format: int32
+             * @description Único e sequencial a partir de 1.
+             */
             order: number;
             action: string;
             expectedResult: string;
@@ -644,9 +647,9 @@ export interface components {
             /** @description Declarado pelo autor; não dispensa revisão humana. */
             aiAssisted: boolean;
             title: string;
-            summary?: string;
+            summary?: string | null;
             language: components["schemas"]["Language"];
-            changeSummary?: string;
+            changeSummary?: string | null;
             details: components["schemas"]["TestCaseDetails"];
             sources?: components["schemas"]["Source"][];
         };
@@ -659,7 +662,7 @@ export interface components {
             categoryId: string;
             name: string;
             slug: string;
-            parentCategoryId?: string | null;
+            parentCategoryId: string | null;
         };
         CategoryRequest: {
             name: string;
@@ -671,10 +674,11 @@ export interface components {
             isPublishable: boolean;
         };
         PublicVersion: {
+            /** Format: int32 */
             number: number;
             title: string;
             slug: string;
-            summary?: string;
+            summary: string | null;
             language: components["schemas"]["Language"];
             updatedAt: components["schemas"]["Timestamp"];
         };
@@ -692,11 +696,12 @@ export interface components {
         ReviewFeedback: {
             /** @enum {string} */
             decision: "ChangesRequested" | "Approved" | "Rejected";
-            comment?: string;
+            comment: string | null;
             decidedAt: components["schemas"]["Timestamp"];
         };
         VersionResponse: {
             resourceId: string;
+            /** Format: int32 */
             versionNumber: number;
             versionStatus: components["schemas"]["VersionStatus"];
             content: components["schemas"]["VersionContent"];
@@ -705,17 +710,19 @@ export interface components {
         };
         ContributionItem: {
             resourceId: string;
+            /** Format: int32 */
             versionNumber: number;
             title: string;
             versionStatus: components["schemas"]["VersionStatus"];
             availability: components["schemas"]["Availability"];
-            submissionId?: string | null;
+            submissionId: string | null;
             /** @enum {string|null} */
-            appealStatus?: "Pending" | "Accepted" | "Denied" | null;
+            appealStatus: "Pending" | "Accepted" | "Denied" | null;
         };
         SubmissionResponse: {
             submissionId: string;
             resourceId: string;
+            /** Format: int32 */
             versionNumber: number;
             versionStatus: components["schemas"]["VersionStatus"];
             submittedAt: components["schemas"]["Timestamp"];
@@ -724,6 +731,7 @@ export interface components {
             submissionId: string;
             resourceId: string;
             moduleKey: components["schemas"]["ModuleKey"];
+            /** Format: int32 */
             versionNumber: number;
             title: string;
             submittedAt: components["schemas"]["Timestamp"];
@@ -731,6 +739,7 @@ export interface components {
         ModerationSubmissionResponse: {
             submissionId: string;
             resourceId: string;
+            /** Format: int32 */
             versionNumber: number;
             versionStatus: components["schemas"]["VersionStatus"];
             submittedAt: components["schemas"]["Timestamp"];
@@ -742,7 +751,7 @@ export interface components {
             comment: string;
         };
         OptionalComment: {
-            comment?: string;
+            comment?: string | null;
         };
         Justification: {
             justification: string;
@@ -766,7 +775,7 @@ export interface components {
         AppealResponse: {
             appealId: string;
             resourceId: string;
-            submissionId?: string | null;
+            submissionId: string | null;
             /** @enum {string} */
             target: "Rejection" | "Archival";
             /** @enum {string} */
@@ -780,7 +789,9 @@ export interface components {
             changedAt: components["schemas"]["Timestamp"];
         };
         PageInfo: {
+            /** Format: int32 */
             page: number;
+            /** Format: int32 */
             pageSize: number;
             hasNext: boolean;
         };
@@ -797,8 +808,10 @@ export interface components {
             items: components["schemas"]["AppealResponse"][];
         };
         CategoryPage: components["schemas"]["PageInfo"] & {
-            items: components["schemas"]["CategorySummary"][];
+            items: components["schemas"]["CategoryItem"][];
         };
+        /** @description Com `includeUnpublished=true`, o item é CategoryAdminResponse. */
+        CategoryItem: components["schemas"]["CategorySummary"] | components["schemas"]["CategoryAdminResponse"];
         Credentials: {
             email: string;
             /** Format: password */
@@ -840,7 +853,7 @@ export interface components {
             refreshToken: string;
             refreshTokenExpiresAt: components["schemas"]["Timestamp"];
             /** @description Sessão restrita ao cadastro de MFA. */
-            mfaEnrollmentRequired?: boolean;
+            mfaEnrollmentRequired: boolean;
         };
         MfaChallenge: {
             /** @constant */
@@ -856,7 +869,7 @@ export interface components {
             roles: {
                 /** @enum {string} */
                 role: "Member" | "Contributor" | "Reviewer" | "EditorialAdmin" | "PlatformAdmin";
-                moduleKey?: string | null;
+                moduleKey: string | null;
             }[];
         };
         TotpEnrollmentResponse: {
@@ -987,6 +1000,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AvailabilityResponse"];
+            };
+        };
+        /** @description Tokens para o BFF. */
+        SessionTokens: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SessionTokens"];
             };
         };
         /** @description Tokens para o BFF, ou desafio de MFA. */
@@ -1730,7 +1752,7 @@ export interface operations {
             };
         };
         responses: {
-            200: components["responses"]["SessionResult"];
+            200: components["responses"]["SessionTokens"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
@@ -1749,7 +1771,7 @@ export interface operations {
             };
         };
         responses: {
-            200: components["responses"]["SessionResult"];
+            200: components["responses"]["SessionTokens"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
