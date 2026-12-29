@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Testalume.Infrastructure.Api;
 using Testalume.Modules.Identity;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
-namespace Testalume.Modules.Library;
+namespace Testalume.Modules.Catalog;
 
 [ApiController]
 [Authorize(AuthenticationSchemes = IdentityModule.AuthenticationScheme)]

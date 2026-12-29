@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Testalume.Modules.Authorization.Domain;
 using Testalume.Modules.Identity.Domain;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
 namespace Testalume.Infrastructure.Persistence
 {

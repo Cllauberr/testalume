@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using Testalume.Infrastructure.Api;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
-namespace Testalume.Modules.Library;
+namespace Testalume.Modules.Catalog;
 
 /// <summary>Passo ordenado de um caso de teste.</summary>
 public sealed record TestCaseStepDto

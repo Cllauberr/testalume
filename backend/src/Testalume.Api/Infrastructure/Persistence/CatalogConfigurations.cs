@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Testalume.Modules.Identity.Domain;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
 namespace Testalume.Infrastructure.Persistence;
 

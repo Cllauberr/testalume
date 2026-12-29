@@ -3,9 +3,9 @@ using Testalume.Infrastructure.Api;
 using Testalume.Infrastructure.Persistence;
 using Testalume.Modules.Authorization;
 using Testalume.Modules.Authorization.Domain;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
-namespace Testalume.Modules.Library;
+namespace Testalume.Modules.Catalog;
 
 /// <summary>Uma apelação por rejeição ou arquivamento, decidida por outra pessoa; nunca publica.</summary>
 public sealed class AppealService(TestalumeDbContext context, IAccessService access, TimeProvider time)

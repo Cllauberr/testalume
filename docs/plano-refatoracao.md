@@ -24,7 +24,7 @@ Nenhuma classe precisa ser levada. O que tinha valor era conceito, e quase tudo 
 
 | Antigo | Decisão | No lugar |
 | --- | --- | --- |
-| `CategoryController`, serviço e repositório | Remover | `Modules/Library/CategoryService`, com hierarquia, slug e permissão |
+| `CategoryController`, serviço e repositório | Remover | `Modules/Catalog/CategoryService`, com hierarquia, slug e permissão |
 | `ProductController`, `Product`, `EUnitOfBook` | Remover | `CatalogResource` e detalhes por módulo; um livro não equivale a um caso de teste |
 | `Author` | Remover | `VersionContributor`; fornecedores virão em R-22 |
 | `AuthenticationController`, `User`, `CryptoFunctions`, `PasswordHasher` | Remover | `Modules/Identity`, com sessão, MFA e confirmação de e-mail |

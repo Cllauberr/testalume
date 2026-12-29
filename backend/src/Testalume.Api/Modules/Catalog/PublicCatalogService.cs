@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Testalume.Infrastructure.Api;
 using Testalume.Infrastructure.Persistence;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
-namespace Testalume.Modules.Library;
+namespace Testalume.Modules.Catalog;
 
 /// <summary>Leitura pública: apenas a versão publicada vigente de recurso ativo em categoria publicável.</summary>
 public sealed class PublicCatalogService(TestalumeDbContext context)

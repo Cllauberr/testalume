@@ -1,8 +1,8 @@
-namespace Testalume.Modules.Library;
+namespace Testalume.Modules.Catalog;
 
-public static class LibraryModule
+public static class CatalogModule
 {
-    public static IServiceCollection AddLibraryModule(this IServiceCollection services)
+    public static IServiceCollection AddCatalogModule(this IServiceCollection services)
     {
         services.AddScoped<CategoryService>();
         services.AddScoped<AuthoringService>();

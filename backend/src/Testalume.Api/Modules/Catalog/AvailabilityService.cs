@@ -3,9 +3,9 @@ using Testalume.Infrastructure.Api;
 using Testalume.Infrastructure.Persistence;
 using Testalume.Modules.Authorization;
 using Testalume.Modules.Authorization.Domain;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
-namespace Testalume.Modules.Library;
+namespace Testalume.Modules.Catalog;
 
 /// <summary>Arquivamento e bloqueio emergencial, sem apagar versões.</summary>
 public sealed class AvailabilityService(TestalumeDbContext context, IAccessService access, TimeProvider time)

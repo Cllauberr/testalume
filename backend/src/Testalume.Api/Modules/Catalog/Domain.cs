@@ -1,4 +1,4 @@
-namespace Testalume.Modules.Library.Domain;
+namespace Testalume.Modules.Catalog.Domain;
 
 public enum VersionStatus { Draft, InReview, ChangesRequested, Rejected, Published }
 

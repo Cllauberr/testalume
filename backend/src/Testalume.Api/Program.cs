@@ -6,7 +6,7 @@ using Testalume.Infrastructure.Api;
 using Testalume.Infrastructure.Persistence;
 using Testalume.Modules.Authorization;
 using Testalume.Modules.Identity;
-using Testalume.Modules.Library;
+using Testalume.Modules.Catalog;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,7 +23,7 @@ builder.Services.AddDbContext<TestalumeDbContext>(options => options.UseNpgsql(p
 builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<GrantService>();
-builder.Services.AddLibraryModule();
+builder.Services.AddCatalogModule();
 
 builder.Services.AddSwaggerGen(options =>
 {

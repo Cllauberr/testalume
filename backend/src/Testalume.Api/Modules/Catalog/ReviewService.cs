@@ -3,9 +3,9 @@ using Testalume.Infrastructure.Api;
 using Testalume.Infrastructure.Persistence;
 using Testalume.Modules.Authorization;
 using Testalume.Modules.Authorization.Domain;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
-namespace Testalume.Modules.Library;
+namespace Testalume.Modules.Catalog;
 
 /// <summary>Fila editorial e decisões sobre submissões.</summary>
 public sealed class ReviewService(TestalumeDbContext context, IAccessService access, TimeProvider time)

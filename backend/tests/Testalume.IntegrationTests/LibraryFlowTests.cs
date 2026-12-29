@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Testalume.Infrastructure.Persistence;
 using Testalume.Modules.Authorization;
 using Testalume.Modules.Authorization.Domain;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
 namespace Testalume.IntegrationTests;
 

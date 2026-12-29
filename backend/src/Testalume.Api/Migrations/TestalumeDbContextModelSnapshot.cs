@@ -431,7 +431,7 @@ namespace Testalume.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.Appeal", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.Appeal", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -491,7 +491,7 @@ namespace Testalume.Migrations
                     b.ToTable("Appeals");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.AvailabilityEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.AvailabilityEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -530,7 +530,7 @@ namespace Testalume.Migrations
                     b.ToTable("AvailabilityEvents");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.CatalogResource", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.CatalogResource", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -567,7 +567,7 @@ namespace Testalume.Migrations
                     b.ToTable("Resources");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.Category", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.Category", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -603,7 +603,7 @@ namespace Testalume.Migrations
                     b.ToTable("TaxonomyCategories", (string)null);
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.ResourceVersion", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.ResourceVersion", b =>
                 {
                     b.Property<Guid>("ResourceId")
                         .HasColumnType("uuid");
@@ -676,7 +676,7 @@ namespace Testalume.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.ReviewEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.ReviewEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -707,7 +707,7 @@ namespace Testalume.Migrations
                     b.ToTable("ReviewEvents");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.Submission", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.Submission", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -735,7 +735,7 @@ namespace Testalume.Migrations
                     b.ToTable("Submissions");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.VersionContributor", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.VersionContributor", b =>
                 {
                     b.Property<Guid>("ResourceId")
                         .HasColumnType("uuid");
@@ -830,7 +830,7 @@ namespace Testalume.Migrations
                     b.Navigation("Session");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.Appeal", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.Appeal", b =>
                 {
                     b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
@@ -838,13 +838,13 @@ namespace Testalume.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Testalume.Modules.Library.Domain.CatalogResource", "Resource")
+                    b.HasOne("Testalume.Modules.Catalog.Domain.CatalogResource", "Resource")
                         .WithMany()
                         .HasForeignKey("ResourceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Testalume.Modules.Library.Domain.Submission", null)
+                    b.HasOne("Testalume.Modules.Catalog.Domain.Submission", null)
                         .WithMany()
                         .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -852,7 +852,7 @@ namespace Testalume.Migrations
                     b.Navigation("Resource");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.AvailabilityEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.AvailabilityEvent", b =>
                 {
                     b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
@@ -860,16 +860,16 @@ namespace Testalume.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Testalume.Modules.Library.Domain.CatalogResource", null)
+                    b.HasOne("Testalume.Modules.Catalog.Domain.CatalogResource", null)
                         .WithMany()
                         .HasForeignKey("ResourceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.CatalogResource", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.CatalogResource", b =>
                 {
-                    b.HasOne("Testalume.Modules.Library.Domain.Category", "Category")
+                    b.HasOne("Testalume.Modules.Catalog.Domain.Category", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId", "ModuleKey")
                         .HasPrincipalKey("Id", "ModuleKey")
@@ -879,24 +879,24 @@ namespace Testalume.Migrations
                     b.Navigation("Category");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.Category", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.Category", b =>
                 {
-                    b.HasOne("Testalume.Modules.Library.Domain.Category", null)
+                    b.HasOne("Testalume.Modules.Catalog.Domain.Category", null)
                         .WithMany()
                         .HasForeignKey("ParentCategoryId", "ModuleKey")
                         .HasPrincipalKey("Id", "ModuleKey")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.ResourceVersion", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.ResourceVersion", b =>
                 {
-                    b.HasOne("Testalume.Modules.Library.Domain.CatalogResource", "Resource")
+                    b.HasOne("Testalume.Modules.Catalog.Domain.CatalogResource", "Resource")
                         .WithMany()
                         .HasForeignKey("ResourceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.OwnsMany("Testalume.Modules.Library.Domain.TestStep", "Steps", b1 =>
+                    b.OwnsMany("Testalume.Modules.Catalog.Domain.TestStep", "Steps", b1 =>
                         {
                             b1.Property<Guid>("ResourceVersionResourceId");
 
@@ -925,7 +925,7 @@ namespace Testalume.Migrations
                                 .HasForeignKey("ResourceVersionResourceId", "ResourceVersionNumber");
                         });
 
-                    b.OwnsMany("Testalume.Modules.Library.Domain.VersionSource", "Sources", b1 =>
+                    b.OwnsMany("Testalume.Modules.Catalog.Domain.VersionSource", "Sources", b1 =>
                         {
                             b1.Property<Guid>("ResourceVersionResourceId");
 
@@ -969,7 +969,7 @@ namespace Testalume.Migrations
                     b.Navigation("Steps");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.ReviewEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.ReviewEvent", b =>
                 {
                     b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
@@ -977,14 +977,14 @@ namespace Testalume.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Testalume.Modules.Library.Domain.Submission", null)
+                    b.HasOne("Testalume.Modules.Catalog.Domain.Submission", null)
                         .WithMany()
                         .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.Submission", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.Submission", b =>
                 {
                     b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
@@ -992,7 +992,7 @@ namespace Testalume.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Testalume.Modules.Library.Domain.ResourceVersion", "Version")
+                    b.HasOne("Testalume.Modules.Catalog.Domain.ResourceVersion", "Version")
                         .WithMany()
                         .HasForeignKey("ResourceId", "VersionNumber")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1001,7 +1001,7 @@ namespace Testalume.Migrations
                     b.Navigation("Version");
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.VersionContributor", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.VersionContributor", b =>
                 {
                     b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
@@ -1009,14 +1009,14 @@ namespace Testalume.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Testalume.Modules.Library.Domain.ResourceVersion", null)
+                    b.HasOne("Testalume.Modules.Catalog.Domain.ResourceVersion", null)
                         .WithMany("Contributors")
                         .HasForeignKey("ResourceId", "VersionNumber")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Testalume.Modules.Library.Domain.ResourceVersion", b =>
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.ResourceVersion", b =>
                 {
                     b.Navigation("Contributors");
                 });

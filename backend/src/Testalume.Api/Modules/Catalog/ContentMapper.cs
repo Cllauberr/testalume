@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
-using Testalume.Modules.Library.Domain;
+using Testalume.Modules.Catalog.Domain;
 
-namespace Testalume.Modules.Library;
+namespace Testalume.Modules.Catalog;
 
 internal static class ContentMapper
 {
