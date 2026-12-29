@@ -72,8 +72,8 @@ Cada tarefa é uma branch pequena. **P** pendente, **A** em andamento, **F** fei
 | ID | Tarefa | Depende | Pronto quando | |
 | --- | --- | --- | --- | --- |
 | R-01 | Criar a tag `catalogo-livros-final` em `d586681` e enviá-la | D-01 | O catálogo sobe a partir da tag | F |
-| R-02 | Levar a integração atual para a `main` | R-01 | Revisada, `main` com CI verde | F |
-| R-03 | Remover o código antigo, o SQLite e a opção `Testalume:Enabled` | R-02 | Sem classe, pacote, configuração ou teste antigo; testes novos passam | A |
+| R-02 | Levar a integração atual para a `main` | R-01 | Revisada, `main` com CI verde | A |
+| R-03 | Remover o código antigo, o SQLite e a opção `Testalume:Enabled` | R-02 | Sem classe, pacote, configuração ou teste antigo; testes novos passam | P |
 | R-04 | Enxugar a documentação | R-03 | Ver "Documentação" | P |
 | R-05 | Mover para `backend/` e `frontend/` | R-03 | Só movimentação e ajuste de caminhos; CI verde | P |
 | R-06 | Separar o CI por parte alterada | R-05 | Mudança só na interface não roda a suíte da API; mudança em `contracts/` roda as duas | P |
