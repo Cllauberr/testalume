@@ -50,24 +50,43 @@ public sealed class CategoryService(TestalumeDbContext context, IAccessService a
     }
 
     public async Task<CategoryAdminResponse> UpdateAsync(
-        string moduleKey, Guid categoryId, CategoryRequest request, Actor actor, CancellationToken cancellationToken)
+        string moduleKey, Guid categoryId, CategoryRequest request, string? ifMatch, Actor actor,
+        CancellationToken cancellationToken)
     {
         EnsureModule(moduleKey);
         await EnsureManagerAsync(moduleKey, actor, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Uma edição por vez em cada módulo: duas simultâneas poderiam formar um ciclo que nenhuma enxerga.
+        await context.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "TaxonomyCategories" WHERE "ModuleKey" = {moduleKey} ORDER BY "Id" FOR NO KEY UPDATE""",
+            cancellationToken);
         var category = await context.Categories
             .SingleOrDefaultAsync(c => c.Id == categoryId && c.ModuleKey == moduleKey, cancellationToken)
             ?? throw ApiException.NotFound();
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            throw ApiException.MissingIfMatch();
+        }
+
+        if (ifMatch != ETag(category))
+        {
+            throw ApiException.Stale("The category changed. Reload it and try again.");
+        }
 
         category.Name = request.Name.Trim();
         category.Slug = request.Slug;
         category.IsPublishable = request.IsPublishable;
+        category.Revision = Guid.NewGuid();
         await SetParentAsync(category, request.ParentCategoryId, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return ToAdminResponse(category);
     }
 
     private static CategoryAdminResponse ToAdminResponse(Category c) =>
-        new(c.Id, c.Name, c.Slug, c.ParentCategoryId, c.IsPublishable);
+        new(c.Id, c.Name, c.Slug, c.ParentCategoryId, c.IsPublishable, ETag(c));
+
+    private static string ETag(Category category) => $"\"{category.Revision:N}\"";
 
     private void EnsureModule(string moduleKey)
     {

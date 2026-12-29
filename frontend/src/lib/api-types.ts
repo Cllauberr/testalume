@@ -677,6 +677,8 @@ export interface components {
         };
         CategoryAdminResponse: components["schemas"]["CategorySummary"] & {
             isPublishable: boolean;
+            /** @description Valor a enviar em If-Match ao editar a categoria, com as aspas. */
+            etag: string;
         };
         PublicVersion: {
             /** Format: int32 */
@@ -1648,7 +1650,10 @@ export interface operations {
     updateCategory: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description ETag forte; `*` é recusado; ausente responde 428. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path: {
                 moduleKey: components["parameters"]["ModuleKey"];
                 categoryId: string;
@@ -1675,6 +1680,8 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     register: {

@@ -184,6 +184,7 @@ public sealed class CategoriesController(CategoryService categories) : Controlle
 
     [HttpPut("{categoryId:guid}")]
     public async Task<CategoryAdminResponse> Update(
-        string moduleKey, Guid categoryId, CategoryRequest request, CancellationToken cancellationToken) =>
-        await categories.UpdateAsync(moduleKey, categoryId, request, User.Actor(), cancellationToken);
+        string moduleKey, Guid categoryId, CategoryRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken) =>
+        await categories.UpdateAsync(moduleKey, categoryId, request, ifMatch, User.Actor(), cancellationToken);
 }

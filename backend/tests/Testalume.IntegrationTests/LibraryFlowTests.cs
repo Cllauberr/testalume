@@ -21,7 +21,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     private const string Module = "test-case-library";
     private const string Categories = $"/api/v1/taxonomies/{Module}/categories";
 
-    private sealed record Team(TestUser Admin, TestUser Author, TestUser Reviewer, string CategoryId);
+    private sealed record Team(TestUser Admin, TestUser Author, TestUser Reviewer, string CategoryId, string CategoryETag);
 
     private sealed record Draft(string ResourceId, int Number, string ETag)
     {
@@ -36,7 +36,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var slug = $"c-{Guid.NewGuid():N}";
         var category = await (await admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, isPublishable = true })
             .EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync();
-        return new Team(admin, author, reviewer, category.GetProperty("categoryId").GetString()!);
+        return new Team(admin, author, reviewer, category.GetProperty("categoryId").GetString()!, category.GetProperty("etag").GetString()!);
     }
 
     private static object Content(string title, string origin = "Original") => new
@@ -618,17 +618,111 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var publicList = await factory.CreateClient().GetStringAsync($"{Categories}?pageSize=100");
         Assert.DoesNotContain(hiddenId, publicList);
         Assert.DoesNotContain("isPublishable", publicList);
+        Assert.DoesNotContain("etag", publicList);
         await factory.CreateClient().GetAsync($"{Categories}?includeUnpublished=true")
             .EnsureStatusAsync(HttpStatusCode.Unauthorized);
         await team.Author.Client.GetAsync($"{Categories}?includeUnpublished=true")
             .EnsureStatusAsync(HttpStatusCode.Forbidden);
 
-        await team.Admin.Client.PutAsJsonAsync(
-                $"{Categories}/{team.CategoryId}",
-                new { name = "x", slug = $"x-{Guid.NewGuid():N}", parentCategoryId = hiddenId, isPublishable = true })
+        await SendAsync(
+                team.Admin.Client, HttpMethod.Put, $"{Categories}/{team.CategoryId}",
+                new { name = "x", slug = $"x-{Guid.NewGuid():N}", parentCategoryId = hiddenId, isPublishable = true },
+                team.CategoryETag)
             .EnsureStatusAsync(HttpStatusCode.BadRequest);
         await team.Admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, isPublishable = true })
             .EnsureStatusAsync(HttpStatusCode.Conflict);
+    }
+
+    private sealed record CategoryState(string Id, string Name, string? ParentId, string ETag);
+
+    private static CategoryState ReadCategory(JsonElement category) => new(
+        category.GetProperty("categoryId").GetString()!,
+        category.GetProperty("name").GetString()!,
+        category.GetProperty("parentCategoryId").GetString(),
+        category.GetProperty("etag").GetString()!);
+
+    private static async Task<CategoryState> CreateCategoryAsync(TestUser admin)
+    {
+        var slug = $"c-{Guid.NewGuid():N}";
+        return ReadCategory(await (await admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, isPublishable = true })
+            .EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync());
+    }
+
+    private static async Task<CategoryState> FindCategoryAsync(TestUser admin, string id)
+    {
+        for (var page = 1; ; page++)
+        {
+            var list = await (await admin.Client.GetAsync($"{Categories}?includeUnpublished=true&pageSize=100&page={page}")
+                .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+            var match = list.GetProperty("items").EnumerateArray().Select(ReadCategory).SingleOrDefault(c => c.Id == id);
+            if (match is not null || !list.GetProperty("hasNext").GetBoolean())
+            {
+                return match!;
+            }
+        }
+    }
+
+    private static Task<HttpResponseMessage> EditCategoryAsync(
+        HttpClient client, string id, string? ifMatch, string name = "Editada", string? parentId = null) =>
+        SendAsync(
+            client, HttpMethod.Put, $"{Categories}/{id}",
+            new { name, slug = $"e-{Guid.NewGuid():N}", parentCategoryId = parentId, isPublishable = true }, ifMatch);
+
+    [Fact]
+    public async Task Category_updates_require_the_current_etag()
+    {
+        var team = await CreateTeamAsync();
+        var client = team.Admin.Client;
+        var created = await FindCategoryAsync(team.Admin, team.CategoryId);
+        Assert.Equal(team.CategoryETag, created.ETag);
+
+        await EditCategoryAsync(client, created.Id, null).EnsureStatusAsync(HttpStatusCode.PreconditionRequired);
+        await EditCategoryAsync(client, created.Id, "*").EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        await EditCategoryAsync(team.Author.Client, created.Id, created.ETag).EnsureStatusAsync(HttpStatusCode.Forbidden);
+        await EditCategoryAsync(client, Guid.NewGuid().ToString(), created.ETag).EnsureStatusAsync(HttpStatusCode.NotFound);
+
+        var updated = ReadCategory(await (await EditCategoryAsync(client, created.Id, created.ETag, "Primeira")
+            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync());
+        Assert.NotEqual(created.ETag, updated.ETag);
+        await EditCategoryAsync(client, created.Id, created.ETag, "Atrasada")
+            .EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        Assert.Equal(updated, await FindCategoryAsync(team.Admin, created.Id));
+        await EditCategoryAsync(client, created.Id, updated.ETag, "Segunda").EnsureStatusAsync(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_category_edits_do_not_overwrite_each_other()
+    {
+        var admin = await (await factory.CreateUserAsync((Roles.EditorialAdmin, Module))).EnableMfaAsync();
+        var category = await CreateCategoryAsync(admin);
+
+        Task<HttpResponseMessage>? second = null;
+        await using var paused = StartedBeforeSave(() =>
+            second = EditCategoryAsync(admin.Client, category.Id, category.ETag, "Segunda"));
+        await EditCategoryAsync(ClientOf(paused, admin), category.Id, category.ETag, "Primeira")
+            .EnsureStatusAsync(HttpStatusCode.OK);
+
+        await second!.EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        Assert.Equal("Primeira", (await FindCategoryAsync(admin, category.Id)).Name);
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_category_edits_do_not_form_a_cycle()
+    {
+        var admin = await (await factory.CreateUserAsync((Roles.EditorialAdmin, Module))).EnableMfaAsync();
+        var a = await CreateCategoryAsync(admin);
+        var b = await CreateCategoryAsync(admin);
+
+        Task<HttpResponseMessage>? second = null;
+        await using var paused = StartedBeforeSave(() =>
+            second = EditCategoryAsync(admin.Client, b.Id, b.ETag, parentId: a.Id));
+        await EditCategoryAsync(ClientOf(paused, admin), a.Id, a.ETag, parentId: b.Id).EnsureStatusAsync(HttpStatusCode.OK);
+
+        await second!.EnsureStatusAsync(HttpStatusCode.BadRequest);
+        Assert.Equal(b.Id, (await FindCategoryAsync(admin, a.Id)).ParentId);
+        Assert.Null((await FindCategoryAsync(admin, b.Id)).ParentId);
     }
 
     [Fact]
@@ -678,7 +772,9 @@ public sealed class LibraryFlowTests(ApiFactory factory)
 
         await AssertAllAsync(HttpStatusCode.Forbidden);
         var slug = $"h-{Guid.NewGuid():N}";
-        await team.Admin.Client.PutAsJsonAsync($"{Categories}/{team.CategoryId}", new { name = slug, slug, isPublishable = false })
+        await SendAsync(
+                team.Admin.Client, HttpMethod.Put, $"{Categories}/{team.CategoryId}",
+                new { name = slug, slug, isPublishable = false }, team.CategoryETag)
             .EnsureStatusAsync(HttpStatusCode.OK);
         await AssertAllAsync(HttpStatusCode.NotFound);
 

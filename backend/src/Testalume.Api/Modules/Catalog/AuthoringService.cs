@@ -199,7 +199,7 @@ public sealed class AuthoringService(
         await RequireAsync(actor, permission, version.Resource!.ModuleKey, cancellationToken);
         if (string.IsNullOrWhiteSpace(ifMatch))
         {
-            throw new ApiException(StatusCodes.Status428PreconditionRequired, "Send the current ETag in If-Match.");
+            throw ApiException.MissingIfMatch();
         }
 
         if (version.Status != VersionStatus.Draft)
@@ -223,7 +223,7 @@ public sealed class AuthoringService(
     }
 
     private static ApiException Stale() =>
-        new(StatusCodes.Status412PreconditionFailed, "The draft changed. Reload it and try again.");
+        ApiException.Stale("The draft changed. Reload it and try again.");
 
     private async Task RequireAsync(Actor actor, string permission, string module, CancellationToken cancellationToken)
     {

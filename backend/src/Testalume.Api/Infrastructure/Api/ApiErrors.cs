@@ -18,6 +18,8 @@ public sealed class ApiException(int status, string? detail = null, string? code
     public static ApiException Forbidden() => new(StatusCodes.Status403Forbidden);
     public static ApiException NotFound() => new(StatusCodes.Status404NotFound);
     public static ApiException Conflict(string detail, string? code = null) => new(StatusCodes.Status409Conflict, detail, code);
+    public static ApiException Stale(string detail) => new(StatusCodes.Status412PreconditionFailed, detail);
+    public static ApiException MissingIfMatch() => new(StatusCodes.Status428PreconditionRequired, "Send the current ETag in If-Match.");
 }
 
 internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler

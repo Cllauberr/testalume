@@ -99,12 +99,13 @@ public sealed record CategoryRequest
     public required bool IsPublishable { get; init; }
 }
 
-/// <summary>Item da lista de categorias; <c>isPublishable</c> só vem com <c>includeUnpublished</c>.</summary>
+/// <summary>Item da lista de categorias; <c>isPublishable</c> e <c>etag</c> só vêm com <c>includeUnpublished</c>.</summary>
 public interface ICategoryItem;
 
 public record CategoryResponse(Guid CategoryId, string Name, string Slug, Guid? ParentCategoryId) : ICategoryItem;
 
-public sealed record CategoryAdminResponse(Guid CategoryId, string Name, string Slug, Guid? ParentCategoryId, bool IsPublishable)
+public sealed record CategoryAdminResponse(
+    Guid CategoryId, string Name, string Slug, Guid? ParentCategoryId, bool IsPublishable, string Etag)
     : CategoryResponse(CategoryId, Name, Slug, ParentCategoryId);
 
 public sealed record PublicVersionResponse(

@@ -20,6 +20,7 @@ public sealed class Category
     public required string Slug { get; set; }
     public Guid? ParentCategoryId { get; set; }
     public bool IsPublishable { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
 }
 
 public sealed class CatalogResource

@@ -38,6 +38,43 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task Existing_categories_are_kept_and_receive_their_own_revision()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var migrator = context.GetService<IMigrator>();
+        const string before = "VersionDetailsPerModule";
+        const string rows = """
+            SELECT (to_jsonb(c) - 'Revision')::text AS "Value" FROM "TaxonomyCategories" c ORDER BY "Slug"
+            """;
+        await migrator.MigrateAsync(before);
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "TaxonomyCategories" ("Id", "ModuleKey", "Name", "Slug", "ParentCategoryId", "IsPublishable")
+            VALUES
+                ('00000000-0000-0000-0000-0000000000c1', 'test-case-library', 'Raiz', 'a', NULL, true),
+                ('00000000-0000-0000-0000-0000000000c2', 'test-case-library', 'Filha', 'b', '00000000-0000-0000-0000-0000000000c1', false);
+            """);
+        var expected = await context.Database.SqlQueryRaw<string>(rows).ToListAsync();
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        var revisions = await context.Categories.AsNoTracking().Select(c => c.Revision).ToListAsync();
+        Assert.DoesNotContain(Guid.Empty, revisions);
+        Assert.Equal(2, revisions.Distinct().Count());
+        Assert.False(context.Database.HasPendingModelChanges());
+        Assert.Equal([null], await context.Database.SqlQueryRaw<string?>("""
+            SELECT column_default AS "Value" FROM information_schema.columns
+            WHERE table_name = 'TaxonomyCategories' AND column_name = 'Revision'
+            """).ToListAsync());
+
+        await migrator.MigrateAsync(before);
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+    }
+
+    [Fact]
     public async Task Test_case_details_survive_the_move_to_their_own_table_and_back()
     {
         await using var factory = new ApiFactory();

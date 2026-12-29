@@ -433,6 +433,7 @@ paths:
       summary: Editar categoria e sua visibilidade
       x-gate: 1
       x-authorization: { permission: taxonomy.manage, rules: "EditorialAdmin no módulo." }
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CategoryRequest' } } } }
       responses:
         '200': { description: Categoria atualizada., content: { application/json: { schema: { $ref: '#/components/schemas/CategoryAdminResponse' } } } }
@@ -441,6 +442,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   /api/v1/identity/registrations:
     post:
@@ -749,7 +752,11 @@ components:
     CategoryAdminResponse:
       allOf:
         - { $ref: '#/components/schemas/CategorySummary' }
-        - { type: object, required: [isPublishable], properties: { isPublishable: { type: boolean } } }
+        - type: object
+          required: [isPublishable, etag]
+          properties:
+            isPublishable: { type: boolean }
+            etag: { type: string, description: "Valor a enviar em If-Match ao editar a categoria, com as aspas." }
 
     PublicVersion:
       type: object
