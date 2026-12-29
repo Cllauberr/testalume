@@ -2,6 +2,7 @@ obj/
 bin/
 .vs/
 .vscode/
+*.user
 
 # SQLite local database
 *.db
@@ -12,9 +13,8 @@ bin/
 .env
 appsettings.*.Local.json
 
-# Testalume local messages and web build artifacts
+# E-mails simulados
 .local/
-web/node_modules/
-web/.next/
-web/playwright-report/
-web/test-results/
+
+# Sobras da pasta que virou frontend/
+/web/
