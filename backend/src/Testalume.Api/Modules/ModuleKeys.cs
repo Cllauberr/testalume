@@ -1,4 +1,4 @@
-namespace api_rest.Modules;
+namespace Testalume.Modules;
 
 public static class ModuleKeys
 {

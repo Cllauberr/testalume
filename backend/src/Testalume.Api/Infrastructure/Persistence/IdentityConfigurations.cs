@@ -1,9 +1,9 @@
-using api_rest.Modules.Authorization.Domain;
-using api_rest.Modules.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Testalume.Modules.Authorization.Domain;
+using Testalume.Modules.Identity.Domain;
 
-namespace api_rest.Persistence.Configurations;
+namespace Testalume.Infrastructure.Persistence;
 
 internal sealed class AuthSessionConfiguration : IEntityTypeConfiguration<AuthSession>
 {

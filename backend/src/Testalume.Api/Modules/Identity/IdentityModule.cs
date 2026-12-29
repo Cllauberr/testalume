@@ -1,9 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
-using api_rest.Modules.Authorization;
-using api_rest.Modules.Identity.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -11,8 +8,11 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization;
+using Testalume.Modules.Identity.Domain;
 
-namespace api_rest.Modules.Identity;
+namespace Testalume.Modules.Identity;
 
 public static class CurrentUser
 {

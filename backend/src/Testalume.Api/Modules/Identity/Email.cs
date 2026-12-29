@@ -1,4 +1,4 @@
-namespace api_rest.Modules.Identity;
+namespace Testalume.Modules.Identity;
 
 public interface IAccountEmailSender
 {

@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using api_rest.Testalume.Persistence;
+using Testalume.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace api_rest.Testalume.Migrations
+namespace Testalume.Migrations
 {
     [DbContext(typeof(TestalumeDbContext))]
     [Migration("20261222151203_IdentityAndAuthorization")]
@@ -89,7 +89,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.AdministrativeAuditEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.AdministrativeAuditEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -118,7 +118,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AdministrativeAuditEvents");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.RolePermission", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.RolePermission", b =>
                 {
                     b.Property<string>("Role")
                         .HasColumnType("text");
@@ -208,7 +208,7 @@ namespace api_rest.Testalume.Migrations
                         });
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.ScopedPermissionAssignment", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.ScopedPermissionAssignment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -242,7 +242,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("ScopedPermissionAssignments");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.ScopedRoleAssignment", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.ScopedRoleAssignment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -275,7 +275,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("ScopedRoleAssignments");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.AppUser", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -349,7 +349,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.AuthSession", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.AuthSession", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -381,7 +381,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AuthSessions");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.MfaChallenge", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.MfaChallenge", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -410,7 +410,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("MfaChallenges");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.RefreshToken", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -438,7 +438,7 @@ namespace api_rest.Testalume.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -447,7 +447,7 @@ namespace api_rest.Testalume.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -456,52 +456,52 @@ namespace api_rest.Testalume.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.ScopedPermissionAssignment", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.ScopedPermissionAssignment", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.ScopedRoleAssignment", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.ScopedRoleAssignment", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.AuthSession", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.AuthSession", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.MfaChallenge", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.MfaChallenge", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.RefreshToken", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.RefreshToken", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AuthSession", "Session")
+                    b.HasOne("Testalume.Modules.Identity.Domain.AuthSession", "Session")
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)

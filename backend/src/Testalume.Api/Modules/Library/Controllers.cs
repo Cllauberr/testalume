@@ -1,12 +1,12 @@
 using System.ComponentModel.DataAnnotations;
-using api_rest.Infrastructure.Api;
-using api_rest.Modules.Identity;
-using api_rest.Modules.Library.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Testalume.Infrastructure.Api;
+using Testalume.Modules.Identity;
+using Testalume.Modules.Library.Domain;
 
-namespace api_rest.Modules.Library;
+namespace Testalume.Modules.Library;
 
 [ApiController]
 [Authorize(AuthenticationSchemes = IdentityModule.AuthenticationScheme)]

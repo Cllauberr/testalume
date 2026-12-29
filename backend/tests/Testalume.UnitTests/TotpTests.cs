@@ -1,4 +1,4 @@
-using api_rest.Modules.Identity;
+using Testalume.Modules.Identity;
 
 namespace Testalume.UnitTests;
 

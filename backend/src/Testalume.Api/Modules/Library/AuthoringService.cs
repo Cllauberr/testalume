@@ -1,11 +1,11 @@
-using api_rest.Infrastructure.Api;
-using api_rest.Modules.Authorization;
-using api_rest.Modules.Authorization.Domain;
-using api_rest.Modules.Library.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Testalume.Infrastructure.Api;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization;
+using Testalume.Modules.Authorization.Domain;
+using Testalume.Modules.Library.Domain;
 
-namespace api_rest.Modules.Library;
+namespace Testalume.Modules.Library;
 
 public sealed record VersionResult(VersionResponse Body, string ETag);
 

@@ -6,7 +6,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #pragma warning disable CA1814 // Prefer jagged arrays over multidimensional
 
-namespace api_rest.Testalume.Migrations
+namespace Testalume.Migrations
 {
     /// <inheritdoc />
     public partial class IdentityAndAuthorization : Migration

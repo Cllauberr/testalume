@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
 
-namespace api_rest.Modules.Identity;
+namespace Testalume.Modules.Identity;
 
 /// <summary>TOTP (RFC 6238). O Identity valida o código, mas não informa a qual intervalo ele pertence.</summary>
 public static class Totp

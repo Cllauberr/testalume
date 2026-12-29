@@ -1,11 +1,11 @@
-using api_rest.Modules.Authorization.Domain;
-using api_rest.Modules.Identity.Domain;
-using api_rest.Modules.Library.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Testalume.Modules.Authorization.Domain;
+using Testalume.Modules.Identity.Domain;
+using Testalume.Modules.Library.Domain;
 
-namespace api_rest.Testalume.Persistence
+namespace Testalume.Infrastructure.Persistence
 {
     public class TestalumeDbContext(DbContextOptions<TestalumeDbContext> options)
         : IdentityUserContext<AppUser, Guid>(options)

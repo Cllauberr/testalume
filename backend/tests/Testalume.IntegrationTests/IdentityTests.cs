@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using api_rest.Modules.Authorization.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization.Domain;
 
 namespace Testalume.IntegrationTests;
 

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
-namespace api_rest.Infrastructure.Api;
+namespace Testalume.Infrastructure.Api;
 
 /// <summary>Limita o corpo da requisição antes da leitura.</summary>
 [AttributeUsage(AttributeTargets.Method)]

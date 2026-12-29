@@ -1,8 +1,8 @@
-using api_rest.Modules.Authorization.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization.Domain;
 
-namespace api_rest.Modules.Authorization;
+namespace Testalume.Modules.Authorization;
 
 /// <summary>Usuário autenticado que executa uma operação.</summary>
 public sealed record Actor(Guid Id, bool MfaSatisfied);

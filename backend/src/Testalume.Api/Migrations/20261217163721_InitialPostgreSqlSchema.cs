@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace api_rest.Testalume.Migrations
+namespace Testalume.Migrations
 {
     /// <inheritdoc />
     public partial class InitialPostgreSqlSchema : Migration

@@ -1,5 +1,5 @@
-using api_rest.Modules.Identity;
 using Microsoft.Extensions.Configuration;
+using Testalume.Modules.Identity;
 
 namespace Testalume.UnitTests;
 

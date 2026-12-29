@@ -1,10 +1,10 @@
-using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Testalume.Infrastructure.Persistence;
 
-namespace api_rest.Modules.Identity;
+namespace Testalume.Modules.Identity;
 
 [ApiController]
 [Authorize(AuthenticationSchemes = IdentityModule.AuthenticationScheme)]

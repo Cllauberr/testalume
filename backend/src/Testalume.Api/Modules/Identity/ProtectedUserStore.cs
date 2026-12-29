@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
-using api_rest.Modules.Identity.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Identity.Domain;
 
-namespace api_rest.Modules.Identity;
+namespace Testalume.Modules.Identity;
 
 /// <summary>Cifra a chave TOTP e guarda apenas o hash dos códigos de recuperação.</summary>
 public sealed class ProtectedUserStore(TestalumeDbContext context, IDataProtectionProvider protection, IdentityErrorDescriber errors)

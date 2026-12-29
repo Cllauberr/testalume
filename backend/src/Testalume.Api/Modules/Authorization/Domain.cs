@@ -1,4 +1,4 @@
-namespace api_rest.Modules.Authorization.Domain;
+namespace Testalume.Modules.Authorization.Domain;
 
 public static class Roles
 {

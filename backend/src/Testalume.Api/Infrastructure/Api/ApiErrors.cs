@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace api_rest.Infrastructure.Api;
+namespace Testalume.Infrastructure.Api;
 
 /// <summary>Falha esperada de uma operação, convertida em ProblemDetails.</summary>
 public sealed class ApiException(int status, string? detail = null, string? code = null) : Exception(detail)

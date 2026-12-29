@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 
-namespace api_rest.Infrastructure.Api;
+namespace Testalume.Infrastructure.Api;
 
 public class PageQuery
 {

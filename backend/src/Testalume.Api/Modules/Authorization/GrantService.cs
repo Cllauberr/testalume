@@ -1,8 +1,8 @@
-using api_rest.Modules.Authorization.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization.Domain;
 
-namespace api_rest.Modules.Authorization;
+namespace Testalume.Modules.Authorization;
 
 /// <summary>Concessões administrativas feitas fora da API pública, sempre auditadas.</summary>
 public sealed class GrantService(TestalumeDbContext context, TimeProvider time)

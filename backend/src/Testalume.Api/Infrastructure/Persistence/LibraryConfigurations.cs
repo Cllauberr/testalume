@@ -1,9 +1,9 @@
-using api_rest.Modules.Identity.Domain;
-using api_rest.Modules.Library.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Testalume.Modules.Identity.Domain;
+using Testalume.Modules.Library.Domain;
 
-namespace api_rest.Persistence.Configurations;
+namespace Testalume.Infrastructure.Persistence;
 
 internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 {

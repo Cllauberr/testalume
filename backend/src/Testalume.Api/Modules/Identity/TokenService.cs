@@ -2,14 +2,14 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using api_rest.Infrastructure.Api;
-using api_rest.Modules.Identity.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Testalume.Infrastructure.Api;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Identity.Domain;
 
-namespace api_rest.Modules.Identity;
+namespace Testalume.Modules.Identity;
 
 public sealed class JwtSettings(IConfiguration configuration)
 {

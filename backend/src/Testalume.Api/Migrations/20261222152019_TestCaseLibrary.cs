@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace api_rest.Testalume.Migrations
+namespace Testalume.Migrations
 {
     /// <inheritdoc />
     public partial class TestCaseLibrary : Migration

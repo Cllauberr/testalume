@@ -6,11 +6,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using api_rest.Testalume.Persistence;
+using Testalume.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace api_rest.Testalume.Migrations
+namespace Testalume.Migrations
 {
     [DbContext(typeof(TestalumeDbContext))]
     [Migration("20261222152019_TestCaseLibrary")]
@@ -90,7 +90,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.AdministrativeAuditEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.AdministrativeAuditEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -119,7 +119,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AdministrativeAuditEvents");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.RolePermission", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.RolePermission", b =>
                 {
                     b.Property<string>("Role")
                         .HasColumnType("text");
@@ -209,7 +209,7 @@ namespace api_rest.Testalume.Migrations
                         });
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.ScopedPermissionAssignment", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.ScopedPermissionAssignment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -243,7 +243,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("ScopedPermissionAssignments");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.ScopedRoleAssignment", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.ScopedRoleAssignment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -276,7 +276,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("ScopedRoleAssignments");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.AppUser", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -350,7 +350,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.AuthSession", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.AuthSession", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -382,7 +382,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AuthSessions");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.MfaChallenge", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.MfaChallenge", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -411,7 +411,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("MfaChallenges");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.RefreshToken", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -437,7 +437,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.Appeal", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.Appeal", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -497,7 +497,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("Appeals");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.AvailabilityEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.AvailabilityEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -536,7 +536,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("AvailabilityEvents");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.CatalogResource", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.CatalogResource", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -573,7 +573,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("Resources");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.Category", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.Category", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -609,7 +609,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("TaxonomyCategories", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.ResourceVersion", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.ResourceVersion", b =>
                 {
                     b.Property<Guid>("ResourceId")
                         .HasColumnType("uuid");
@@ -682,7 +682,7 @@ namespace api_rest.Testalume.Migrations
                         });
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.ReviewEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.ReviewEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -713,7 +713,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("ReviewEvents");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.Submission", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.Submission", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -741,7 +741,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("Submissions");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.VersionContributor", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.VersionContributor", b =>
                 {
                     b.Property<Guid>("ResourceId")
                         .HasColumnType("uuid");
@@ -764,7 +764,7 @@ namespace api_rest.Testalume.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -773,7 +773,7 @@ namespace api_rest.Testalume.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -782,52 +782,52 @@ namespace api_rest.Testalume.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.ScopedPermissionAssignment", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.ScopedPermissionAssignment", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Authorization.Domain.ScopedRoleAssignment", b =>
+            modelBuilder.Entity("Testalume.Modules.Authorization.Domain.ScopedRoleAssignment", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.AuthSession", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.AuthSession", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.MfaChallenge", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.MfaChallenge", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Identity.Domain.RefreshToken", b =>
+            modelBuilder.Entity("Testalume.Modules.Identity.Domain.RefreshToken", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AuthSession", "Session")
+                    b.HasOne("Testalume.Modules.Identity.Domain.AuthSession", "Session")
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -836,21 +836,21 @@ namespace api_rest.Testalume.Migrations
                     b.Navigation("Session");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.Appeal", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.Appeal", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("RequesterUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("api_rest.Modules.Library.Domain.CatalogResource", "Resource")
+                    b.HasOne("Testalume.Modules.Library.Domain.CatalogResource", "Resource")
                         .WithMany()
                         .HasForeignKey("ResourceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("api_rest.Modules.Library.Domain.Submission", null)
+                    b.HasOne("Testalume.Modules.Library.Domain.Submission", null)
                         .WithMany()
                         .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -858,24 +858,24 @@ namespace api_rest.Testalume.Migrations
                     b.Navigation("Resource");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.AvailabilityEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.AvailabilityEvent", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("ActorUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("api_rest.Modules.Library.Domain.CatalogResource", null)
+                    b.HasOne("Testalume.Modules.Library.Domain.CatalogResource", null)
                         .WithMany()
                         .HasForeignKey("ResourceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.CatalogResource", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.CatalogResource", b =>
                 {
-                    b.HasOne("api_rest.Modules.Library.Domain.Category", "Category")
+                    b.HasOne("Testalume.Modules.Library.Domain.Category", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId", "ModuleKey")
                         .HasPrincipalKey("Id", "ModuleKey")
@@ -885,24 +885,24 @@ namespace api_rest.Testalume.Migrations
                     b.Navigation("Category");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.Category", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.Category", b =>
                 {
-                    b.HasOne("api_rest.Modules.Library.Domain.Category", null)
+                    b.HasOne("Testalume.Modules.Library.Domain.Category", null)
                         .WithMany()
                         .HasForeignKey("ParentCategoryId", "ModuleKey")
                         .HasPrincipalKey("Id", "ModuleKey")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.ResourceVersion", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.ResourceVersion", b =>
                 {
-                    b.HasOne("api_rest.Modules.Library.Domain.CatalogResource", "Resource")
+                    b.HasOne("Testalume.Modules.Library.Domain.CatalogResource", "Resource")
                         .WithMany()
                         .HasForeignKey("ResourceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.OwnsMany("api_rest.Modules.Library.Domain.TestStep", "Steps", b1 =>
+                    b.OwnsMany("Testalume.Modules.Library.Domain.TestStep", "Steps", b1 =>
                         {
                             b1.Property<Guid>("ResourceVersionResourceId");
 
@@ -931,7 +931,7 @@ namespace api_rest.Testalume.Migrations
                                 .HasForeignKey("ResourceVersionResourceId", "ResourceVersionNumber");
                         });
 
-                    b.OwnsMany("api_rest.Modules.Library.Domain.VersionSource", "Sources", b1 =>
+                    b.OwnsMany("Testalume.Modules.Library.Domain.VersionSource", "Sources", b1 =>
                         {
                             b1.Property<Guid>("ResourceVersionResourceId");
 
@@ -975,30 +975,30 @@ namespace api_rest.Testalume.Migrations
                     b.Navigation("Steps");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.ReviewEvent", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.ReviewEvent", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("ReviewerUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("api_rest.Modules.Library.Domain.Submission", null)
+                    b.HasOne("Testalume.Modules.Library.Domain.Submission", null)
                         .WithMany()
                         .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.Submission", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.Submission", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("SubmitterUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("api_rest.Modules.Library.Domain.ResourceVersion", "Version")
+                    b.HasOne("Testalume.Modules.Library.Domain.ResourceVersion", "Version")
                         .WithMany()
                         .HasForeignKey("ResourceId", "VersionNumber")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1007,22 +1007,22 @@ namespace api_rest.Testalume.Migrations
                     b.Navigation("Version");
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.VersionContributor", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.VersionContributor", b =>
                 {
-                    b.HasOne("api_rest.Modules.Identity.Domain.AppUser", null)
+                    b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("api_rest.Modules.Library.Domain.ResourceVersion", null)
+                    b.HasOne("Testalume.Modules.Library.Domain.ResourceVersion", null)
                         .WithMany("Contributors")
                         .HasForeignKey("ResourceId", "VersionNumber")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("api_rest.Modules.Library.Domain.ResourceVersion", b =>
+            modelBuilder.Entity("Testalume.Modules.Library.Domain.ResourceVersion", b =>
                 {
                     b.Navigation("Contributors");
                 });

@@ -1,12 +1,12 @@
 using System.Reflection;
-using api_rest.Infrastructure.Api;
-using api_rest.Modules.Authorization;
-using api_rest.Modules.Identity;
-using api_rest.Modules.Library;
-using api_rest.Testalume.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using Npgsql;
+using Testalume.Infrastructure.Api;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization;
+using Testalume.Modules.Identity;
+using Testalume.Modules.Library;
 
 var builder = WebApplication.CreateBuilder(args);
 

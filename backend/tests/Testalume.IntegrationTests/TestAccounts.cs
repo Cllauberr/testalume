@@ -3,9 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
-using api_rest.Modules.Authorization;
-using api_rest.Modules.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Testalume.Modules.Authorization;
+using Testalume.Modules.Identity;
 
 namespace Testalume.IntegrationTests;
 

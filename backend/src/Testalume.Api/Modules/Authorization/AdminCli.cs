@@ -1,9 +1,9 @@
-using api_rest.Modules.Identity.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Identity.Domain;
 
-namespace api_rest.Modules.Authorization;
+namespace Testalume.Modules.Authorization;
 
 /// <summary>
 /// Comandos administrativos, executados por quem tem acesso ao servidor:

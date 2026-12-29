@@ -1,4 +1,4 @@
-namespace api_rest.Modules.Library;
+namespace Testalume.Modules.Library;
 
 public static class LibraryModule
 {

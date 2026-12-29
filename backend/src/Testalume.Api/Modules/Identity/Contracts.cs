@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using api_rest.Modules.Authorization.Domain;
+using Testalume.Modules.Authorization.Domain;
 
-namespace api_rest.Modules.Identity;
+namespace Testalume.Modules.Identity;
 
 /// <summary>E-mail da conta.</summary>
 public sealed record EmailRequest

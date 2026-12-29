@@ -1,11 +1,11 @@
-using api_rest.Infrastructure.Api;
-using api_rest.Modules.Authorization.Domain;
-using api_rest.Modules.Identity.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Testalume.Infrastructure.Api;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization.Domain;
+using Testalume.Modules.Identity.Domain;
 
-namespace api_rest.Modules.Identity;
+namespace Testalume.Modules.Identity;
 
 /// <summary>Login, segundo fator e cadastro de TOTP.</summary>
 public sealed class SignInService(

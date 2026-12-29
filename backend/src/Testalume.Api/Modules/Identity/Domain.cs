@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 
-namespace api_rest.Modules.Identity.Domain;
+namespace Testalume.Modules.Identity.Domain;
 
 public sealed class AppUser : IdentityUser<Guid>
 {

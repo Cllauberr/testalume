@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Testalume.Modules.Identity;
 
 namespace Testalume.IntegrationTests;
 
@@ -61,7 +62,7 @@ public sealed class ApiConventionTests(ApiFactory factory)
             .PostAsJsonAsync("/api/v1/identity/registrations", new { email = "a@example.test", extra = true })
             .EnsureStatusAsync(HttpStatusCode.BadRequest);
 
-        Assert.DoesNotContain("api_rest", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(typeof(EmailRequest).Namespace!, await response.Content.ReadAsStringAsync());
     }
 
     [Theory]

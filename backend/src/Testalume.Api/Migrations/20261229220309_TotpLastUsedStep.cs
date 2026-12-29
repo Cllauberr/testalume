@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace api_rest.Migrations.Testalume
+namespace Testalume.Migrations
 {
     /// <inheritdoc />
     public partial class TotpLastUsedStep : Migration

@@ -4,7 +4,7 @@ using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace api_rest.Infrastructure.Api;
+namespace Testalume.Infrastructure.Api;
 
 /// <summary>Publica no Swagger o que o Swashbuckle não deduz dos tipos.</summary>
 internal sealed class ContractSchemaFilter : ISchemaFilter

@@ -2,14 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using api_rest.Modules.Authorization;
-using api_rest.Modules.Authorization.Domain;
-using api_rest.Modules.Library.Domain;
-using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization;
+using Testalume.Modules.Authorization.Domain;
+using Testalume.Modules.Library.Domain;
 
 namespace Testalume.IntegrationTests;
 

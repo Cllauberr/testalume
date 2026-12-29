@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using api_rest.Testalume.Persistence;
+using Testalume.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace api_rest.Testalume.Migrations
+namespace Testalume.Migrations
 {
     [DbContext(typeof(TestalumeDbContext))]
     [Migration("20261217163721_InitialPostgreSqlSchema")]
@@ -25,7 +25,7 @@ namespace api_rest.Testalume.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("api_rest.Domain.Models.Author", b =>
+            modelBuilder.Entity("Testalume.Domain.Models.Author", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -59,7 +59,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("Authors", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Domain.Models.Category", b =>
+            modelBuilder.Entity("Testalume.Domain.Models.Category", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -77,7 +77,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("Categories", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Domain.Models.Product", b =>
+            modelBuilder.Entity("Testalume.Domain.Models.Product", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -111,7 +111,7 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("Products", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Domain.Models.User", b =>
+            modelBuilder.Entity("Testalume.Domain.Models.User", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -134,14 +134,14 @@ namespace api_rest.Testalume.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
-            modelBuilder.Entity("api_rest.Domain.Models.Product", b =>
+            modelBuilder.Entity("Testalume.Domain.Models.Product", b =>
                 {
-                    b.HasOne("api_rest.Domain.Models.Author", "Author")
+                    b.HasOne("Testalume.Domain.Models.Author", "Author")
                         .WithMany("Products")
                         .HasForeignKey("AuthorId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("api_rest.Domain.Models.Category", "Category")
+                    b.HasOne("Testalume.Domain.Models.Category", "Category")
                         .WithMany("Products")
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -152,12 +152,12 @@ namespace api_rest.Testalume.Migrations
                     b.Navigation("Category");
                 });
 
-            modelBuilder.Entity("api_rest.Domain.Models.Author", b =>
+            modelBuilder.Entity("Testalume.Domain.Models.Author", b =>
                 {
                     b.Navigation("Products");
                 });
 
-            modelBuilder.Entity("api_rest.Domain.Models.Category", b =>
+            modelBuilder.Entity("Testalume.Domain.Models.Category", b =>
                 {
                     b.Navigation("Products");
                 });

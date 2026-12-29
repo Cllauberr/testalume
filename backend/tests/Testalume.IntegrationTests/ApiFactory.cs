@@ -1,11 +1,11 @@
-using api_rest.Modules.Identity;
-using api_rest.Testalume.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Identity;
 
 namespace Testalume.IntegrationTests;
 

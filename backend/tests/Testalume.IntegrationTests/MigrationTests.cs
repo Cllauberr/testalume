@@ -1,8 +1,8 @@
-using api_rest.Testalume.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Testalume.Infrastructure.Persistence;
 
 namespace Testalume.IntegrationTests;
 

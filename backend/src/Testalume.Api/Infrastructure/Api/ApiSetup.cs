@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 
-namespace api_rest.Infrastructure.Api;
+namespace Testalume.Infrastructure.Api;
 
 public static class ApiSetup
 {
