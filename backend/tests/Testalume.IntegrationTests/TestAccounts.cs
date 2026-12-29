@@ -76,6 +76,18 @@ internal static class TestAccounts
             session.GetProperty("refreshToken").GetString()!);
     }
 
+    /// <summary>Ativa o TOTP, exigido de EditorialAdmin e PlatformAdmin.</summary>
+    public static async Task<TestUser> EnableMfaAsync(this TestUser user)
+    {
+        var enrollment = await (await user.Client.PostAsync("/api/v1/identity/me/mfa/totp", null)
+            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        await user.Client.PostAsJsonAsync(
+                "/api/v1/identity/me/mfa/totp/confirmations",
+                new { code = Totp(enrollment.GetProperty("sharedKey").GetString()!) })
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        return user;
+    }
+
     public static async Task GrantAsync(this ApiFactory factory, Func<GrantService, Task> action)
     {
         using var scope = factory.Services.CreateScope();

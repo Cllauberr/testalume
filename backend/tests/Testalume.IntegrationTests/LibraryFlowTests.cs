@@ -27,21 +27,9 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         public string Url => $"/api/v1/resources/{ResourceId}/versions/{Number}";
     }
 
-    // EditorialAdmin exige MFA; o teste ativa o TOTP antes de administrar categorias.
-    private async Task<TestUser> EnableMfaAsync(TestUser user)
-    {
-        var enrollment = await (await user.Client.PostAsync("/api/v1/identity/me/mfa/totp", null)
-            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
-        await user.Client.PostAsJsonAsync(
-                "/api/v1/identity/me/mfa/totp/confirmations",
-                new { code = TestAccounts.Totp(enrollment.GetProperty("sharedKey").GetString()!) })
-            .EnsureStatusAsync(HttpStatusCode.OK);
-        return user;
-    }
-
     private async Task<Team> CreateTeamAsync()
     {
-        var admin = await EnableMfaAsync(await factory.CreateUserAsync((Roles.EditorialAdmin, Module)));
+        var admin = await (await factory.CreateUserAsync((Roles.EditorialAdmin, Module))).EnableMfaAsync();
         var author = await factory.CreateUserAsync((Roles.Contributor, Module));
         var reviewer = await factory.CreateUserAsync((Roles.Reviewer, Module));
         var slug = $"c-{Guid.NewGuid():N}";
@@ -519,7 +507,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     public async Task Archive_and_emergency_block_hide_without_erasing_history()
     {
         var team = await CreateTeamAsync();
-        var platform = await EnableMfaAsync(await factory.CreateUserAsync((Roles.PlatformAdmin, null)));
+        var platform = await (await factory.CreateUserAsync((Roles.PlatformAdmin, null))).EnableMfaAsync();
         var (draft, _) = await PublishAsync(team);
         var url = $"/api/v1/resources/{draft.ResourceId}";
         var anonymous = factory.CreateClient();
@@ -695,6 +683,130 @@ public sealed class LibraryFlowTests(ApiFactory factory)
             target.ReplaceWith(target.GetValue<string>() + "\0y");
             await CreateAsync(content).EnsureStatusAsync(HttpStatusCode.BadRequest);
         }
+    }
+
+    private static Task<HttpResponseMessage> CreateAsync(Team team, JsonNode content) => team.Author.Client.PostAsJsonAsync(
+        "/api/v1/resources", new { moduleKey = Module, categoryId = team.CategoryId, initialVersion = content });
+
+    [Fact]
+    public async Task Details_kind_is_required_and_may_come_in_any_position()
+    {
+        var team = await CreateTeamAsync();
+        var last = FullContent();
+        last["details"]!.AsObject().Remove("kind");
+        await CreateAsync(team, last).EnsureStatusAsync(HttpStatusCode.BadRequest);
+        last["details"]!["kind"] = "test-case";
+        var created = await (await CreateAsync(team, last).EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync();
+        var details = created.GetProperty("content").GetProperty("details");
+        Assert.Equal("test-case", details.GetProperty("kind").GetString());
+
+        foreach (var kind in new JsonNode?[] { null, "", "unknown", "TestCaseDetailsDto", 0, true, new JsonObject() })
+        {
+            var content = FullContent();
+            content["details"]!["kind"] = kind;
+            await CreateAsync(team, content).EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+
+        foreach (var extra in new[] { "unknown", "$id", "$ref", "$type", "$values" })
+        {
+            var content = FullContent();
+            content["details"]![extra] = "1";
+            await CreateAsync(team, content).EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+
+        foreach (var invalid in new JsonNode?[] { null, new JsonObject(), new JsonArray(), "test-case" })
+        {
+            var content = FullContent();
+            content["details"] = invalid;
+            await CreateAsync(team, content).EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+    }
+
+    [Fact]
+    public async Task Details_errors_name_the_exact_field()
+    {
+        var team = await CreateTeamAsync();
+
+        async Task AssertErrorAsync(Action<JsonNode> change, string field)
+        {
+            var content = FullContent();
+            change(content["details"]!);
+            var problem = await (await CreateAsync(team, content).EnsureStatusAsync(HttpStatusCode.BadRequest)).ReadJsonAsync();
+            Assert.Equal([$"initialVersion.details.{field}"], problem.GetProperty("errors").EnumerateObject().Select(e => e.Name));
+        }
+
+        await AssertErrorAsync(d => d["steps"]![0]!["action"] = new string('a', 2001), "steps[0].action");
+        await AssertErrorAsync(d => d["steps"]![0]!["expectedResult"] = " ", "steps[0].expectedResult");
+        await AssertErrorAsync(d => d["steps"]![0]!["order"] = 2, "steps");
+        await AssertErrorAsync(d => d["steps"] = new JsonArray(), "steps");
+        await AssertErrorAsync(d => d["preconditions"] = new JsonArray("a\0b"), "preconditions[0]");
+        await AssertErrorAsync(d => d["preconditions"] = new JsonArray(new string('a', 1001)), "preconditions");
+        await AssertErrorAsync(
+            d => d["preconditions"] = JsonSerializer.SerializeToNode(Enumerable.Repeat("x", 26)), "preconditions");
+    }
+
+    private static JsonNode WithAction(string action)
+    {
+        var content = FullContent();
+        content["details"]!["steps"]![0]!["action"] = action;
+        return content;
+    }
+
+    private static async Task<string> ActionAsync(Team team, string versionUrl) =>
+        (await (await team.Author.Client.GetAsync(versionUrl).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync())
+            .GetProperty("content").GetProperty("details").GetProperty("steps")[0].GetProperty("action").GetString()!;
+
+    [Fact]
+    public async Task Editing_only_the_details_changes_the_etag()
+    {
+        var team = await CreateTeamAsync();
+        var draft = await ReadDraftAsync(await CreateAsync(team, WithAction("antes")).EnsureStatusAsync(HttpStatusCode.Created));
+
+        var updated = await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, WithAction("depois"), draft.ETag)
+            .EnsureStatusAsync(HttpStatusCode.OK);
+
+        Assert.NotEqual(draft.ETag, updated.Headers.ETag!.Tag);
+        Assert.Equal("depois", await ActionAsync(team, draft.Url));
+        await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, WithAction("atrasada"), draft.ETag)
+            .EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        Assert.Equal("depois", await ActionAsync(team, draft.Url));
+    }
+
+    [Fact]
+    public async Task Simultaneous_edit_of_the_details_does_not_overwrite_the_first()
+    {
+        var team = await CreateTeamAsync();
+        var draft = await ReadDraftAsync(await CreateAsync(team, WithAction("antes")).EnsureStatusAsync(HttpStatusCode.Created));
+
+        // A primeira edição é gravada depois que a segunda já leu o rascunho; só o banco pode recusar a segunda.
+        await using var paused = PausedAt(Permissions.ResourceEditOwn, () =>
+            SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, WithAction("primeira"), draft.ETag)
+                .EnsureStatusAsync(HttpStatusCode.OK));
+        await SendAsync(ClientOf(paused, team.Author), HttpMethod.Put, draft.Url, WithAction("segunda"), draft.ETag)
+            .EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+
+        Assert.Equal("primeira", await ActionAsync(team, draft.Url));
+    }
+
+    [Fact]
+    public async Task New_version_copies_the_details_without_touching_the_published_ones()
+    {
+        var team = await CreateTeamAsync();
+        var first = await ReadDraftAsync(await CreateAsync(team, WithAction("original")).EnsureStatusAsync(HttpStatusCode.Created));
+        await DecideAsync(team.Reviewer, await SubmitAsync(team, first), "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        var published = JsonNode.Parse(await team.Author.Client.GetStringAsync(first.Url))!["content"]!;
+
+        var second = await ReadDraftAsync(await team.Author.Client.PostAsJsonAsync(
+                $"/api/v1/resources/{first.ResourceId}/versions", published)
+            .EnsureStatusAsync(HttpStatusCode.Created));
+        var copy = JsonNode.Parse(await team.Author.Client.GetStringAsync(second.Url))!["content"]!;
+        Assert.True(JsonNode.DeepEquals(published, copy));
+
+        await SendAsync(team.Author.Client, HttpMethod.Put, second.Url, WithAction("alterada"), second.ETag)
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Equal("original", await ActionAsync(team, first.Url));
+        var visible = await (await factory.CreateClient().GetAsync($"/api/v1/resources/{first.ResourceId}")).ReadJsonAsync();
+        Assert.Equal("original", visible.GetProperty("details").GetProperty("steps")[0].GetProperty("action").GetString());
     }
 
     [Fact]

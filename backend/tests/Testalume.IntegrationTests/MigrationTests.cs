@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.TestCases.Domain;
 
 namespace Testalume.IntegrationTests;
 
@@ -33,5 +35,112 @@ public sealed class MigrationTests
         Assert.Equal(3, users["used@example.test"].AccessFailedCount);
         Assert.True(users["used@example.test"].TwoFactorEnabled);
         Assert.Null(users["unused@example.test"].LastTotpStep);
+    }
+
+    [Fact]
+    public async Task Test_case_details_survive_the_move_to_their_own_table_and_back()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var migrator = context.GetService<IMigrator>();
+        const string before = "TotpLastUsedStep";
+        await migrator.MigrateAsync(before);
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "TaxonomyCategories" ("Id", "ModuleKey", "Name", "Slug", "IsPublishable")
+            VALUES ('00000000-0000-0000-0000-0000000000c1', 'test-case-library', 'c', 'c', true);
+
+            INSERT INTO "Resources" ("Id", "ModuleKey", "CategoryId", "Availability", "PublishedVersionNumber", "CreatedAt", "Revision")
+            SELECT id::uuid, 'test-case-library', '00000000-0000-0000-0000-0000000000c1', availability, published, now(), gen_random_uuid()
+            FROM (VALUES
+                ('00000000-0000-0000-0000-0000000000a1', 'Active', 2),
+                ('00000000-0000-0000-0000-0000000000a2', 'Archived', 1),
+                ('00000000-0000-0000-0000-0000000000a3', 'Active', NULL)) AS r (id, availability, published);
+
+            INSERT INTO "ResourceVersions" ("ResourceId", "Number", "Status", "Title", "Slug", "Summary", "Language", "Origin",
+                "AiAssisted", "ChangeSummary", "Priority", "Preconditions", "CreatedAt", "UpdatedAt", "PublishedAt", "Revision",
+                "Sources", "Steps")
+            SELECT id::uuid, number, status, 'Título ' || number, 'titulo', NULL, 'pt-BR', 'External', true, 'mudança',
+                priority, preconditions, now(), now(), CASE WHEN status = 'Published' THEN now() END, gen_random_uuid(),
+                '[{{"Url": "https://example.test", "Title": "fonte", "AccessedAt": "2026-01-01T00:00:00+00:00"}}]', steps::jsonb
+            FROM (VALUES
+                ('00000000-0000-0000-0000-0000000000a1', 1, 'Published', 'P0', ARRAY['um', 'aspas " e vírgula, ''x''']::text[],
+                    '[{{"Order": 1, "Action": "Abrir", "ExpectedResult": "Aberto"}}]'),
+                ('00000000-0000-0000-0000-0000000000a1', 2, 'Published', 'P1', ARRAY[]::text[],
+                    '[{{"Order": 2, "Action": "b", "ExpectedResult": "2"}}, {{"Order": 1, "Action": "Ação \"ç\"", "ExpectedResult": "1\n"}}]'),
+                ('00000000-0000-0000-0000-0000000000a1', 3, 'Rejected', 'P2', ARRAY['três'], '[]'),
+                ('00000000-0000-0000-0000-0000000000a1', 4, 'Draft', 'P3', ARRAY['rascunho'], NULL),
+                ('00000000-0000-0000-0000-0000000000a2', 1, 'Published', 'P3', ARRAY['arquivado'],
+                    '[{{"Order": 1, "Action": "x", "ExpectedResult": "y"}}]'),
+                ('00000000-0000-0000-0000-0000000000a2', 2, 'ChangesRequested', 'P0', ARRAY['a', 'b', 'c'],
+                    '[{{"Order": 1, "Action": "z", "ExpectedResult": "w"}}]'),
+                ('00000000-0000-0000-0000-0000000000a3', 1, 'InReview', 'P2', ARRAY['em revisão'],
+                    '[{{"Order": 1, "Action": "r", "ExpectedResult": "s"}}]')
+            ) AS v (id, number, status, priority, preconditions, steps);
+            """);
+
+        const string versions = """
+            SELECT to_jsonb(v)::text AS "Value" FROM "ResourceVersions" v ORDER BY "ResourceId", "Number"
+            """;
+        // Única diferença esperada: passos ausentes viram lista vazia.
+        const string expectedVersions = """
+            SELECT (to_jsonb(v) || jsonb_build_object('Steps', COALESCE(v."Steps", '[]')))::text AS "Value"
+            FROM "ResourceVersions" v ORDER BY "ResourceId", "Number"
+            """;
+        const string joinedVersions = """
+            SELECT (to_jsonb(v) || COALESCE(to_jsonb(d) - 'VersionNumber', '{}'))::text AS "Value"
+            FROM "ResourceVersions" v
+            LEFT JOIN "TestCaseDetails" d ON d."ResourceId" = v."ResourceId" AND d."VersionNumber" = v."Number"
+            ORDER BY v."ResourceId", v."Number"
+            """;
+        const string columns = """
+            SELECT concat_ws(' ', column_name, data_type, is_nullable, column_default) AS "Value"
+            FROM information_schema.columns WHERE table_name = 'ResourceVersions' ORDER BY column_name
+            """;
+        // Comando direto: o EF interpretaria as chaves do JSON como parâmetros.
+        async Task<List<string>> ReadAsync(string sql)
+        {
+            await using var connection = new NpgsqlConnection(factory.ConnectionString);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(sql, connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            var rows = new List<string>();
+            while (await reader.ReadAsync())
+            {
+                rows.Add(reader.GetString(0));
+            }
+
+            return rows;
+        }
+
+        var expected = await ReadAsync(expectedVersions);
+        var originalColumns = await ReadAsync(columns);
+        Assert.Equal(7, expected.Count);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(expected, await ReadAsync(joinedVersions));
+        Assert.Equal(originalColumns.Count - 3, (await ReadAsync(columns)).Count);
+        var second = await context.ResourceVersions.AsNoTracking().Include(v => v.Details)
+            .SingleAsync(v => v.ResourceId == Guid.Parse("00000000-0000-0000-0000-0000000000a1") && v.Number == 2);
+        var details = Assert.IsType<TestCaseDetails>(second.Details);
+        Assert.Equal(TestCasePriority.P1, details.Priority);
+        Assert.Empty(details.Preconditions);
+        Assert.Equal(
+            [(2, "b", "2"), (1, "Ação \"ç\"", "1\n")],
+            details.Steps.Select(s => (s.Order, s.Action, s.ExpectedResult)));
+
+        await migrator.MigrateAsync(before);
+
+        Assert.Equal(expected, await ReadAsync(versions));
+        Assert.Equal(originalColumns, await ReadAsync(columns));
+
+        // O modelo antigo não representa versão de outro módulo: a volta é recusada sem alterar nada.
+        await migrator.MigrateAsync();
+        await context.Database.ExecuteSqlRawAsync("""DELETE FROM "TestCaseDetails" WHERE "VersionNumber" = 4""");
+        var remaining = await ReadAsync(joinedVersions);
+        await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(before));
+        Assert.Equal(remaining, await ReadAsync(joinedVersions));
     }
 }
