@@ -106,6 +106,15 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page }) =>
     await form.getByLabel("Slug").fill(`auth-${run}`);
     await form.getByRole("button", { name: "Criar categoria" }).click();
     await expect(page.getByRole("heading", { name: category })).toBeVisible();
+
+    // A segunda gravação só passa com o ETag novo.
+    for (const name of [`${category} editada`, category]) {
+      const saved = page.locator("section", { has: page.locator(`input[name="slug"][value="auth-${run}"]`) });
+      await saved.getByLabel("Nome").fill(name);
+      await saved.getByRole("button", { name: "Salvar" }).click();
+      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(saved.getByRole("status")).toContainText("Categoria salva");
+    }
   });
 
   await test.step("autor cria e envia o rascunho", async () => {

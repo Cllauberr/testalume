@@ -29,7 +29,7 @@ function failure(result: Extract<ApiResult<unknown>, { ok: false }>, fallback?: 
       403: "Você não tem permissão para esta operação.",
       404: "Item não encontrado.",
       409: "A operação não é possível no estado atual.",
-      412: "O rascunho mudou desde que foi aberto. Recarregue a página.",
+      412: "O conteúdo mudou desde que foi aberto. Recarregue a página.",
       413: "O conteúdo excede o limite de 128 KiB.",
       429: "Muitas tentativas. Aguarde um minuto.",
     }[result.status] ??
@@ -252,6 +252,7 @@ export async function saveCategory(_: FormState, data: FormData): Promise<FormSt
   const path = `/api/v1/taxonomies/${MODULE}/categories${categoryId ? `/${id(categoryId)}` : ""}`;
   const result = await api(path, {
     method: categoryId ? "PUT" : "POST",
+    ifMatch: optional(data, "etag"),
     body: {
       name: text(data, "name"),
       slug: text(data, "slug"),
