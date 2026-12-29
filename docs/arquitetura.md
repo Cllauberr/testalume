@@ -23,7 +23,7 @@ flowchart LR
     LI --> DB
     ID -.->|e-mail simulado| F[".local/emails"]
     C["contracts/<br/>OpenAPI"] -.->|gera os tipos| W
-    C -.->|teste compara as rotas| API
+    C -.->|teste compara rotas e esquemas| API
 ```
 
 ## Onde fica cada coisa

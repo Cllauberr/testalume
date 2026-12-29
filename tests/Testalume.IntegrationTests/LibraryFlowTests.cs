@@ -136,6 +136,8 @@ public sealed class LibraryFlowTests(ApiFactory factory)
 
         var published = await (await anonymous.GetAsync(publicUrl).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
         Assert.Equal("validacao-de-acesso", published.GetProperty("version").GetProperty("slug").GetString());
+        // O contrato promete o campo mesmo sem valor.
+        Assert.Equal(JsonValueKind.Null, published.GetProperty("version").GetProperty("summary").ValueKind);
         Assert.False(published.GetRawText().Contains(team.Author.Email, StringComparison.OrdinalIgnoreCase));
 
         var search = await (await anonymous.GetAsync($"/api/v1/resources?q=acesso&categoryId={team.CategoryId}")
