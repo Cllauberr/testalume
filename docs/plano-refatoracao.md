@@ -12,11 +12,11 @@ O diferencial não é ter dez catálogos, e sim conectá-los: um erro aponta par
 
 | Parte | Linhas | Situação |
 | --- | --- | --- |
-| Código novo (`Modules/`, `Infrastructure/Api/`) | cerca de 3.000 | Identidade, autorização, TestCase Library, moderação e apelação |
-| Interface nova (`web/src`) | cerca de 3.300 | Next.js, com fluxo de publicação testado no navegador |
-| Código antigo (livros) | cerca de 1.200, mais 680 de migrations | Funciona isolado, com banco e login próprios |
+| API (`backend/src/Testalume.Api`) | cerca de 3.500, mais as migrations | Identidade, autorização, TestCase Library, moderação e apelação |
+| Testes da API (`backend/tests`) | cerca de 1.900 | Unidade, integração com PostgreSQL e comparação com o contrato |
+| Interface (`frontend/src`) | cerca de 3.300 | Next.js, com fluxo de publicação testado no navegador |
 
-O CI passou no commit `d586681`. Nenhum arquivo de `Modules/` ou `Infrastructure/Api/` usa o código antigo. Os dois só se encontram em `Program.cs`, em `ApiSetup.cs` e nos testes.
+O código antigo (livros) foi removido em R-03 e continua acessível pela tag `catalogo-livros-final`. O CI roda só as partes alteradas.
 
 ## O que aproveitar do código antigo
 
@@ -43,8 +43,6 @@ As rotas `/api/authentication`, `/api/category` e `/api/product` deixam de exist
 | Ideia | Hoje | Tarefa |
 | --- | --- | --- |
 | Núcleo comum e detalhes próprios por módulo (ADR-008) | `ResourceVersion` guarda prioridade, pré-condições e passos: o núcleo está preso ao caso de teste | R-11 |
-| `backend/` e `frontend/` independentes | API na raiz, com a interface dentro | R-05 |
-| CI separado por parte | Tudo roda em qualquer mudança | R-06 |
 | Testes de arquitetura | Não existem | R-12 |
 | Tags, tecnologias e fornecedores | Só categorias | R-21, R-22 |
 | Relações entre recursos | Não existem | R-23 |
@@ -75,8 +73,8 @@ Cada tarefa é uma branch pequena. **P** pendente, **A** em andamento, **F** fei
 | R-02 | Levar a integração atual para a `main` | R-01 | Revisada, `main` com CI verde | F |
 | R-03 | Remover o código antigo, o SQLite e a opção `Testalume:Enabled` | R-02 | Sem classe, pacote, configuração ou teste antigo; testes novos passam; `Testalume.IntegrationTests` incluído na solução | F |
 | R-04 | Enxugar a documentação | R-03 | Documentos atuais, sem repetição nem link quebrado | F |
-| R-05 | Mover para `backend/` e `frontend/` | R-03 | Só movimentação e ajuste de caminhos; CI verde | P |
-| R-06 | Separar o CI por parte alterada | R-05 | Mudança só na interface não roda a suíte da API; mudança em `contracts/` roda as duas | P |
+| R-05 | Mover para `backend/` e `frontend/` | R-03 | Só movimentação e ajuste de caminhos; CI verde | F |
+| R-06 | Separar o CI por parte alterada | R-05 | Mudança só na interface não roda a suíte da API; mudança em `contracts/` roda as duas | F |
 
 Remover antes de mover evita mover o que será apagado. O arquivo `api-rest.db` local não entra em nenhuma tarefa: não apagar.
 
@@ -94,12 +92,13 @@ Encontradas na revisão de R-02. Entram logo após R-03, antes de mover pastas. 
 | R-15 | Permissão individual: comando para revogar e concessão só a `EditorialAdmin` do módulo | R-04 | Revoga e audita; conta sem o papel é recusada, e perder o papel encerra a permissão. Também: redefinir a senha sempre desbloqueia a conta, mesmo com erro simultâneo, e conta bloqueada não recebe "código inválido" | F |
 | R-16 | Contrato: campos opcionais que podem vir `null`, com teste que compare os esquemas | R-03 | O teste falha se API e contrato divergirem | F |
 | R-17 | Limite de uso por usuário e sessões da interface fora da memória | MVP | Decidir junto com a hospedagem | P |
+| R-18 | Conceder `EditorialAdmin` encerra permissões individuais antigas do módulo; completar em `contracts/README.md` a lista do que não é comparado | R-11 | Uma concessão antiga não volta a valer com o papel novo | P |
 
 ### Etapa 2: arrumar o núcleo
 
 | ID | Tarefa | Depende | Pronto quando | |
 | --- | --- | --- | --- | --- |
-| R-10 | Trocar `api_rest.*` por `Testalume.*` e alinhar arquivos e classes | R-05 | Contrato HTTP idêntico; o EF não detecta mudança de modelo | P |
+| R-10 | Trocar `api_rest.*` por `Testalume.*` e alinhar arquivos e classes | R-05 | Contrato HTTP idêntico; o EF não detecta mudança de modelo | F |
 | R-11 | Separar `Catalog` (recurso, versão, revisão, apelação) de `TestCases` (prioridade, pré-condições, passos) | R-10 | Um módulo novo não altera o núcleo; a migration preserva os dados, testada em banco temporário | P |
 | R-12 | Criar testes de arquitetura | R-11 | O teste falha se o núcleo depender de um módulo | P |
 

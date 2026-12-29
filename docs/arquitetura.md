@@ -42,7 +42,7 @@ flowchart LR
 
 A API compila em um projeto, `Testalume.Api.csproj`, reunido aos testes em `backend/Testalume.sln`. Em desenvolvimento, os e-mails simulados ficam em `backend/src/Testalume.Api/.local/emails`. Os controllers chamam serviços, que usam o `DbContext` diretamente, sem camada de repositório.
 
-**Plano:** nomes `Testalume.*` (R-10) e testes que impeçam o núcleo de depender de um módulo (R-12).
+**Plano:** testes que impeçam o núcleo de depender de um módulo (R-12).
 
 ## O que o CI roda
 
