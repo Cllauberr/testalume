@@ -8,10 +8,29 @@ permissions:
   contents: read
 
 jobs:
+  # Roda sempre: mesmo sem suíte a executar, o commit recebe uma conclusão.
+  partes:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.partes.outputs.api }}
+      web: ${{ steps.partes.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: bash .github/scripts/partes-alteradas.test.sh
+      - id: partes
+        run: bash .github/scripts/partes-alteradas.sh | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+        env:
+          ANTES: ${{ github.event.before }}
+
   api:
+    needs: partes
+    if: needs.partes.outputs.api == 'true'
     runs-on: ubuntu-latest
     services:
-      postgres:
+      postgres: &postgres
         image: postgres:16
         env:
           POSTGRES_DB: postgres
@@ -31,24 +50,35 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test api_rest.sln --configuration Release --filter "Category!=Browser"
+      - run: dotnet test backend/api_rest.sln --configuration Release --filter "Category!=Browser"
 
   web:
+    needs: partes
+    if: needs.partes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run types && git diff --exit-code src/lib/api-types.ts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+
+  # Usa a API e a interface juntas.
+  navegador:
+    needs: partes
+    if: needs.partes.outputs.api == 'true' || needs.partes.outputs.web == 'true'
     runs-on: ubuntu-latest
     services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: postgres
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+      postgres: *postgres
     env:
       TESTALUME_TEST_ADMIN_CONNECTIONSTRING: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=postgres
     steps:
@@ -60,16 +90,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - run: dotnet tool install --global dotnet-ef --version 10.0.16
       - run: npm ci
-        working-directory: web
-      - run: npm run types && git diff --exit-code src/lib/api-types.ts
-        working-directory: web
-      - run: npm run lint
-        working-directory: web
-      - run: npm run typecheck
-        working-directory: web
+        working-directory: frontend
       - run: npx playwright install --with-deps chromium
-        working-directory: web
-      - run: dotnet test tests/Testalume.IntegrationTests/Testalume.IntegrationTests.csproj --filter "Category=Browser"
+        working-directory: frontend
+      - run: dotnet test backend/tests/Testalume.IntegrationTests/Testalume.IntegrationTests.csproj --filter "Category=Browser"

@@ -1,0 +1,2 @@
+# O Bash do CI e do Windows exige LF.
+*.sh text eol=lf
