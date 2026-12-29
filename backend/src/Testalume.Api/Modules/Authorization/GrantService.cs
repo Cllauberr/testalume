@@ -21,7 +21,8 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
             throw new ArgumentException("PlatformAdmin is global; other roles require a known module.");
         }
 
-        var userId = await FindUserAsync(email, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var userId = await LockUserAsync(email, cancellationToken);
         if (await context.ScopedRoleAssignments.AnyAsync(
             a => a.UserId == userId && a.Role == role && a.ModuleKey == moduleKey && a.RevokedAt == null,
             cancellationToken))
@@ -38,14 +39,22 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
             Justification = justification
         });
         Audit("role.grant", userId, $"{role} {moduleKey ?? "global"}: {justification}");
+        if (role == Roles.EditorialAdmin)
+        {
+            // Concessões anteriores à exigência do papel voltariam a valer com ele.
+            await EndPermissionsAsync(userId, moduleKey!, justification, cancellationToken);
+        }
+
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task RevokeRoleAsync(
         string email, string role, string? moduleKey, string justification, CancellationToken cancellationToken = default)
     {
         Validate(justification);
-        var userId = await FindUserAsync(email, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var userId = await LockUserAsync(email, cancellationToken);
         var assignments = await context.ScopedRoleAssignments
             .Where(a => a.UserId == userId && a.Role == role && a.ModuleKey == moduleKey && a.RevokedAt == null)
             .ToListAsync(cancellationToken);
@@ -65,17 +74,11 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
         if (role == Roles.EditorialAdmin)
         {
             // Sem isto, devolver o papel no futuro reativaria as permissões antigas.
-            var permissions = await context.ScopedPermissionAssignments
-                .Where(a => a.UserId == userId && a.ModuleKey == moduleKey && a.RevokedAt == null)
-                .ToListAsync(cancellationToken);
-            permissions.ForEach(a => a.RevokedAt = time.GetUtcNow());
-            foreach (var permission in permissions.Select(a => a.Permission).Distinct())
-            {
-                Audit("permission.revoke", userId, $"{permission} {moduleKey}: {justification}");
-            }
+            await EndPermissionsAsync(userId, moduleKey!, justification, cancellationToken);
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task GrantPermissionAsync(
@@ -83,7 +86,8 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
     {
         Validate(justification);
         ValidatePermission(permission, moduleKey);
-        var userId = await FindUserAsync(email, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var userId = await LockUserAsync(email, cancellationToken);
         if (!await context.ScopedRoleAssignments.AnyAsync(
             a => a.UserId == userId && a.Role == Roles.EditorialAdmin && a.ModuleKey == moduleKey && a.RevokedAt == null,
             cancellationToken))
@@ -108,6 +112,7 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
         });
         Audit("permission.grant", userId, $"{permission} {moduleKey}: {justification}");
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task RevokePermissionAsync(
@@ -115,7 +120,8 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
     {
         Validate(justification);
         ValidatePermission(permission, moduleKey);
-        var userId = await FindUserAsync(email, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var userId = await LockUserAsync(email, cancellationToken);
         var assignments = await context.ScopedPermissionAssignments
             .Where(a => a.UserId == userId && a.Permission == permission && a.ModuleKey == moduleKey && a.RevokedAt == null)
             .ToListAsync(cancellationToken);
@@ -127,6 +133,20 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
         assignments.ForEach(a => a.RevokedAt = time.GetUtcNow());
         Audit("permission.revoke", userId, $"{permission} {moduleKey}: {justification}");
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task EndPermissionsAsync(
+        Guid userId, string moduleKey, string justification, CancellationToken cancellationToken)
+    {
+        var permissions = await context.ScopedPermissionAssignments
+            .Where(a => a.UserId == userId && a.ModuleKey == moduleKey && a.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+        permissions.ForEach(a => a.RevokedAt = time.GetUtcNow());
+        foreach (var permission in permissions.Select(a => a.Permission).Distinct())
+        {
+            Audit("permission.revoke", userId, $"{permission} {moduleKey}: {justification}");
+        }
     }
 
     private static void Validate(string justification) => ArgumentException.ThrowIfNullOrWhiteSpace(justification);
@@ -139,14 +159,20 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
         }
     }
 
-    private async Task<Guid> FindUserAsync(string email, CancellationToken cancellationToken)
+    /// <summary>
+    /// Trava a conta até o fim da transação: comandos simultâneos para a mesma pessoa rodam um de cada vez.
+    /// </summary>
+    private async Task<Guid> LockUserAsync(string email, CancellationToken cancellationToken)
     {
         var normalized = email.ToUpperInvariant();
-        return await context.Users
-            .Where(u => u.NormalizedEmail == normalized && u.EmailConfirmed)
-            .Select(u => (Guid?)u.Id)
-            .SingleOrDefaultAsync(cancellationToken)
-            ?? throw new ArgumentException("No verified account uses this e-mail.");
+        var ids = await context.Database
+            .SqlQuery<Guid>($"""
+                SELECT "Id" FROM "AspNetUsers"
+                WHERE "NormalizedEmail" = {normalized} AND "EmailConfirmed"
+                FOR NO KEY UPDATE
+                """)
+            .ToListAsync(cancellationToken);
+        return ids is [var id] ? id : throw new ArgumentException("No verified account uses this e-mail.");
     }
 
     private void Audit(string action, Guid userId, string details) =>

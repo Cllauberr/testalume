@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Testalume.Infrastructure.Persistence;
 using Testalume.Modules.Authorization;
@@ -278,7 +279,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Older_individual_permission_without_the_role_has_no_effect()
+    public async Task Older_individual_permission_never_takes_effect()
     {
         var user = await factory.CreateUserAsync();
         await SeedAssignmentAsync(user.Email, EditorialAdminElsewhere);
@@ -297,8 +298,44 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         Assert.False((await ScopeAsync()).Any);
 
         await factory.GrantAsync(g => g.GrantRoleAsync(user.Email, Roles.EditorialAdmin, Module, "now an editor"));
+        Assert.False((await ScopeAsync()).Any);
+        Assert.Equal([$"permission.revoke appeal.decide {Module}: now an editor"], await PermissionAuditAsync(user.Email));
+
+        // Repetir o papel não encerra o que foi concedido depois dele.
+        await factory.GrantAsync(g => g.GrantPermissionAsync(user.Email, Permissions.AppealDecide, Module, "exception"));
+        await factory.GrantAsync(g => g.GrantRoleAsync(user.Email, Roles.EditorialAdmin, Module, "repeated"));
         Assert.Equal([Module], (await ScopeAsync()).Modules);
         Assert.False((await access.ScopeAsync(new Actor(userId, false), Permissions.AppealDecide, default)).Any);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Category", "Concurrency")]
+    public async Task Permission_granted_while_the_role_is_revoked_does_not_survive(bool permissionFirst)
+    {
+        var user = await factory.CreateUserAsync((Roles.EditorialAdmin, Module));
+        Task Permission(GrantService g) => g.GrantPermissionAsync(user.Email, Permissions.ReviewApprove, Module, "exception");
+        Task Role(GrantService g) => g.RevokeRoleAsync(user.Email, Roles.EditorialAdmin, Module, "left");
+
+        Task? second = null;
+        await using var paused = StartedBeforeSave(() => second = factory.GrantAsync(permissionFirst ? Role : Permission));
+        using var scope = paused.Services.CreateScope();
+        var grants = scope.ServiceProvider.GetRequiredService<GrantService>();
+        await (permissionFirst ? Permission(grants) : Role(grants));
+
+        if (permissionFirst)
+        {
+            await second!;
+        }
+        else
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => second!);
+        }
+
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        Assert.False(await context.ScopedPermissionAssignments.AnyAsync(
+            a => a.RevokedAt == null && context.Users.Any(u => u.Id == a.UserId && u.Email == user.Email)));
     }
 
     [Fact]
@@ -487,6 +524,29 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var client = paused.CreateClient();
         client.DefaultRequestHeaders.Authorization = user.Client.DefaultRequestHeaders.Authorization;
         return client;
+    }
+
+    /// <summary>
+    /// Inicia uma ação concorrente logo antes da primeira gravação e dá tempo para ela terminar, a menos que o banco a faça esperar.
+    /// </summary>
+    private WebApplicationFactory<Program> StartedBeforeSave(Func<Task> action) =>
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<TestalumeDbContext>(options => options.AddInterceptors(new StartBeforeSave(action)))));
+
+    private sealed class StartBeforeSave(Func<Task> action) : SaveChangesInterceptor
+    {
+        private int _started;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref _started, 1) == 0)
+            {
+                await Task.WhenAny(action(), Task.Delay(TimeSpan.FromSeconds(1), cancellationToken));
+            }
+
+            return result;
+        }
     }
 
     /// <summary>Executa uma ação concorrente no meio da requisição, quando ela consulta a permissão.</summary>
