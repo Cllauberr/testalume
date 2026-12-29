@@ -72,13 +72,28 @@ Cada tarefa é uma branch pequena. **P** pendente, **A** em andamento, **F** fei
 | ID | Tarefa | Depende | Pronto quando | |
 | --- | --- | --- | --- | --- |
 | R-01 | Criar a tag `catalogo-livros-final` em `d586681` e enviá-la | D-01 | O catálogo sobe a partir da tag | F |
-| R-02 | Levar a integração atual para a `main` | R-01 | Revisada, `main` com CI verde | A |
-| R-03 | Remover o código antigo, o SQLite e a opção `Testalume:Enabled` | R-02 | Sem classe, pacote, configuração ou teste antigo; testes novos passam | P |
+| R-02 | Levar a integração atual para a `main` | R-01 | Revisada, `main` com CI verde | F |
+| R-03 | Remover o código antigo, o SQLite e a opção `Testalume:Enabled` | R-02 | Sem classe, pacote, configuração ou teste antigo; testes novos passam; `Testalume.IntegrationTests` incluído na solução | A |
 | R-04 | Enxugar a documentação | R-03 | Ver "Documentação" | P |
 | R-05 | Mover para `backend/` e `frontend/` | R-03 | Só movimentação e ajuste de caminhos; CI verde | P |
 | R-06 | Separar o CI por parte alterada | R-05 | Mudança só na interface não roda a suíte da API; mudança em `contracts/` roda as duas | P |
 
 Remover antes de mover evita mover o que será apagado. O arquivo `api-rest.db` local não entra em nenhuma tarefa: não apagar.
+
+### Correções da revisão da etapa 1
+
+Encontradas na revisão de R-02. Entram logo após R-03, antes de mover pastas. Nenhuma pode ficar aberta quando houver ambiente compartilhado.
+
+| ID | Tarefa | Depende | Pronto quando | |
+| --- | --- | --- | --- | --- |
+| R-07 | Impedir reuso do código do segundo fator | R-03 | Só seis dígitos são aceitos, e um código usado é recusado em qualquer formato e em paralelo | P |
+| R-08 | Fazer o bloqueio por tentativas valer em paralelo | R-03 | Após tentativas erradas simultâneas acima do limite, a senha certa é recusada | P |
+| R-09 | Impedir que uma apelação antiga rebaixe o conteúdo público | R-03 | Responde 409 quando já há versão publicada mais nova | P |
+| R-13 | Entradas inválidas e acesso: `null` em `sources`, caractere nulo e recurso em categoria oculta | R-03 | 400 nos dois primeiros; 404 no último | P |
+| R-14 | Controle de edição simultânea em categorias | R-11 | A segunda gravação concorrente recebe 412 | P |
+| R-15 | Comando para revogar permissão individual | R-03 | Revoga e registra na auditoria | P |
+| R-16 | Contrato: campos opcionais que podem vir `null`, com teste que compare os esquemas | R-03 | O teste falha se API e contrato divergirem | P |
+| R-17 | Limite de uso por usuário e sessões da interface fora da memória | MVP | Decidir junto com a hospedagem | P |
 
 ### Etapa 2: arrumar o núcleo
 
@@ -143,6 +158,6 @@ Inventários, propostas e estratégias da fase inicial saem da pasta e continuam
 
 | Risco | Resposta |
 | --- | --- |
-| Perder dados do banco local `testalume` em R-11 | Backup antes; ensaio da migration em banco temporário |
+| Perder dados do banco local `testalume`: a migration `IdentityAndAuthorization` apaga tabelas do catálogo antigo, e R-11 muda o modelo | Backup antes de aplicar; ensaio em banco temporário |
 | Apagar uma decisão junto com documento antigo | Conferência em R-04; histórico preservado na tag |
 | Misturar mudança de lugar com mudança de comportamento | R-05 e R-10 não alteram comportamento |
