@@ -83,8 +83,13 @@ public sealed class AccountService(
             throw ApiException.Invalid(InvalidToken);
         }
 
-        await users.SetLockoutEndDateAsync(user, null);
-        await users.ResetAccessFailedCountAsync(user);
+        // Direto no banco: um erro de login simultâneo não pode impedir o desbloqueio.
+        await context.Users
+            .Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(u => u.LockoutEnd, (DateTimeOffset?)null)
+                .SetProperty(u => u.AccessFailedCount, 0)
+                .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken);
         await context.AuthSessions
             .Where(session => session.UserId == user.Id && session.RevokedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, time.GetUtcNow()), cancellationToken);

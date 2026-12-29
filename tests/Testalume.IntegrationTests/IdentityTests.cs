@@ -106,6 +106,49 @@ public sealed class IdentityTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Password_reset_unlocks_the_account_despite_a_simultaneous_failure()
+    {
+        var user = await factory.CreateUserAsync();
+        const string newPassword = "a-brand-new-passphrase";
+        await factory.CreateClient().PostAsJsonAsync("/api/v1/identity/password-resets", new { email = user.Email })
+            .EnsureStatusAsync(HttpStatusCode.Accepted);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+            // Reproduz erros de login registrados entre a troca da senha e o desbloqueio.
+            var trigger = $"""
+                CREATE FUNCTION fail_on_reset() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    NEW."LockoutEnd" := now() + interval '5 minutes';
+                    NEW."AccessFailedCount" := 4;
+                    NEW."ConcurrencyStamp" := 'changed-by-another-request';
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER fail_on_reset BEFORE UPDATE ON "AspNetUsers" FOR EACH ROW
+                WHEN (OLD."Email" = '{user.Email}' AND OLD."PasswordHash" IS DISTINCT FROM NEW."PasswordHash")
+                EXECUTE FUNCTION fail_on_reset();
+                """;
+            await context.Database.ExecuteSqlRawAsync(trigger);
+            try
+            {
+                await factory.CreateClient().PostAsJsonAsync(
+                        "/api/v1/identity/password-resets/confirmations",
+                        new { token = factory.Emails.LastToken(user.Email), newPassword })
+                    .EnsureStatusAsync(HttpStatusCode.NoContent);
+            }
+            finally
+            {
+                await context.Database.ExecuteSqlRawAsync("DROP FUNCTION fail_on_reset CASCADE");
+            }
+        }
+
+        // A contagem também recomeça: um único erro não bloqueia de novo.
+        await SignInAsync(user.Email, "wrong-password-value").EnsureStatusAsync(HttpStatusCode.Unauthorized);
+        await factory.LoginAsync(user.Email, newPassword);
+    }
+
+    [Fact]
     public async Task Confirmation_token_cannot_be_replayed_to_change_the_password()
     {
         var email = TestAccounts.NewEmail();
@@ -242,6 +285,26 @@ public sealed class IdentityTests(ApiFactory factory)
         var code = string.Format(format, TestAccounts.Totp(enrollment.GetProperty("sharedKey").GetString()!));
 
         await user.Client.PostAsJsonAsync($"{Totp}/confirmations", new { code }).EnsureStatusAsync(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Totp_confirmation_on_a_locked_account_has_its_own_error()
+    {
+        var user = await factory.CreateUserAsync();
+        var enrollment = await (await user.Client.PostAsync(Totp, null).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        var code = TestAccounts.Totp(enrollment.GetProperty("sharedKey").GetString()!);
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            await SignInAsync(user.Email, "wrong-password-value").EnsureStatusAsync(HttpStatusCode.Unauthorized);
+        }
+
+        var locked = await (await user.Client.PostAsJsonAsync($"{Totp}/confirmations", new { code })
+            .EnsureStatusAsync(HttpStatusCode.Conflict)).ReadJsonAsync();
+        Assert.Equal("account_locked", locked.GetProperty("code").GetString());
+
+        // O código recusado pelo bloqueio não é gasto.
+        await ExpireLockoutAsync(user.Email);
+        await user.Client.PostAsJsonAsync($"{Totp}/confirmations", new { code }).EnsureStatusAsync(HttpStatusCode.OK);
     }
 
     [Theory]

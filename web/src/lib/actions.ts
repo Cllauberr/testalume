@@ -121,7 +121,9 @@ export async function totp(state: FormState, data: FormData): Promise<FormState>
     method: "POST",
     body: { code },
   });
-  return result.ok ? { recoveryCodes: result.data.recoveryCodes } : { ...state, ...failure(result, "Código inválido.") };
+  if (result.ok) return { recoveryCodes: result.data.recoveryCodes };
+  const locked = result.problem.code === "account_locked";
+  return { ...state, ...failure(result, locked ? "Conta bloqueada por excesso de tentativas." : "Código inválido.") };
 }
 
 function content(data: FormData) {

@@ -118,7 +118,9 @@ public sealed class SignInService(
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         if (!await RedeemTotpAsync(user, code, cancellationToken))
         {
-            throw ApiException.Invalid("The code is invalid.");
+            throw await Unlocked(user).AnyAsync(cancellationToken)
+                ? ApiException.Invalid("The code is invalid.")
+                : ApiException.Conflict("The account is temporarily locked. Try again later.", "account_locked");
         }
 
         await context.Entry(user).ReloadAsync(cancellationToken);

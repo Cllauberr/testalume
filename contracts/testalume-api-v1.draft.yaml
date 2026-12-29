@@ -561,6 +561,7 @@ paths:
         '200': { description: Códigos exibidos uma vez., content: { application/json: { schema: { $ref: '#/components/schemas/RecoveryCodesResponse' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/v1/identity/password-resets:
@@ -664,8 +665,8 @@ components:
             Código estável do erro. Gerais: `validation_error`, `unauthorized`, `forbidden`, `not_found`,
             `method_not_allowed`, `conflict`, `precondition_failed`, `payload_too_large`,
             `unsupported_media_type`, `precondition_required`, `rate_limited` e `internal_error`.
-            Específicos: `reauthentication_required`, `open_version_exists`, `newer_version_published`
-            e `appeal_window_closed`.
+            Específicos: `reauthentication_required`, `account_locked`, `open_version_exists`,
+            `newer_version_published` e `appeal_window_closed`.
         traceId: { type: string }
         errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
 

@@ -599,8 +599,8 @@ export interface components {
              * @description Código estável do erro. Gerais: `validation_error`, `unauthorized`, `forbidden`, `not_found`,
              *     `method_not_allowed`, `conflict`, `precondition_failed`, `payload_too_large`,
              *     `unsupported_media_type`, `precondition_required`, `rate_limited` e `internal_error`.
-             *     Específicos: `reauthentication_required`, `open_version_exists`, `newer_version_published`
-             *     e `appeal_window_closed`.
+             *     Específicos: `reauthentication_required`, `account_locked`, `open_version_exists`,
+             *     `newer_version_published` e `appeal_window_closed`.
              */
             code: string;
             traceId: string;
@@ -1841,6 +1841,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };
     };
