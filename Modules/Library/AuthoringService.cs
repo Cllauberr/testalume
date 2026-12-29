@@ -250,4 +250,12 @@ internal static class ResourceRules
 {
     public static bool IsPublic(this CatalogResource resource) =>
         resource.Availability == Availability.Active && resource.PublishedVersionNumber is not null;
+
+    public static void EnsureNotSuperseded(this CatalogResource resource, int versionNumber)
+    {
+        if (resource.PublishedVersionNumber > versionNumber)
+        {
+            throw ApiException.Conflict("A newer version is already published.", "newer_version_published");
+        }
+    }
 }

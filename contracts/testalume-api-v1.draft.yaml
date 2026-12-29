@@ -225,7 +225,7 @@ paths:
       operationId: approveSubmission
       summary: Aprovar e publicar
       x-gate: 1
-      x-authorization: { permission: review.approve, rules: "InReview; sem conflito; publicação atômica; decisão concorrente responde 409." }
+      x-authorization: { permission: review.approve, rules: "InReview; sem conflito; publicação atômica; decisão concorrente ou versão publicada mais nova (`newer_version_published`) responde 409." }
       requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/OptionalComment' } } } }
       responses:
         '200': { $ref: '#/components/responses/ReviewDecided' }
@@ -310,7 +310,7 @@ paths:
       operationId: decideAppeal
       summary: Decidir apelação
       x-gate: 1
-      x-authorization: { permission: appeal.decide, rules: "Pessoa diferente do decisor original e sem conflito; nunca publica." }
+      x-authorization: { permission: appeal.decide, rules: "Pessoa diferente do decisor original e sem conflito; nunca publica; aceitar com versão publicada mais nova (`newer_version_published`) responde 409." }
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AppealDecisionRequest' } } } }
       responses:
         '200': { description: Apelação decidida., content: { application/json: { schema: { $ref: '#/components/schemas/AppealResponse' } } } }

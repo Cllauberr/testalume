@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using api_rest.Modules.Authorization;
 using api_rest.Modules.Authorization.Domain;
+using api_rest.Modules.Library.Domain;
 using api_rest.Testalume.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -244,6 +248,158 @@ public sealed class LibraryFlowTests(ApiFactory factory)
             .EnsureStatusAsync(HttpStatusCode.NotFound);
         await DecideAsync(team.Reviewer, submission, "approve").EnsureStatusAsync(HttpStatusCode.Forbidden);
         await DecideAsync(other, submission, "approve").EnsureStatusAsync(HttpStatusCode.OK);
+    }
+
+    // Rejeita a versão 1, abre a apelação e cria a versão 2.
+    private async Task<(Draft First, string FirstSubmission, string AppealDecision, Draft Second)> AppealBeforeNewVersionAsync(Team team)
+    {
+        var first = await CreateDraftAsync(team, "Versão antiga");
+        var submission = await SubmitAsync(team, first);
+        await DecideAsync(team.Reviewer, submission, "reject", new { justification = "Fora do escopo." })
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        var appeal = await (await DecideAsync(team.Author, submission, "appeals", new { justification = "Está no escopo." })
+            .EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync();
+        var second = await team.Author.Client.PostAsJsonAsync($"/api/v1/resources/{first.ResourceId}/versions", Content("Versão nova"))
+            .EnsureStatusAsync(HttpStatusCode.Created);
+        return (first, submission,
+            $"/api/v1/moderation/appeals/{appeal.GetProperty("appealId").GetString()}/decision",
+            await ReadDraftAsync(second));
+    }
+
+    private async Task AssertPublicVersionAsync(string resourceId, int number)
+    {
+        var current = await (await factory.CreateClient().GetAsync($"/api/v1/resources/{resourceId}")
+            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        Assert.Equal(number, current.GetProperty("version").GetProperty("number").GetInt32());
+    }
+
+    [Fact]
+    public async Task Appeal_is_not_accepted_after_a_newer_version_is_published()
+    {
+        var team = await CreateTeamAsync();
+        var other = await factory.CreateUserAsync((Roles.Reviewer, Module));
+        var (first, _, decision, second) = await AppealBeforeNewVersionAsync(team);
+        await DecideAsync(team.Reviewer, await SubmitAsync(team, second), "approve").EnsureStatusAsync(HttpStatusCode.OK);
+
+        var refused = await (await other.Client.PostAsJsonAsync(decision, new { decision = "Accepted", reason = "Procede." })
+            .EnsureStatusAsync(HttpStatusCode.Conflict)).ReadJsonAsync();
+        Assert.Equal("newer_version_published", refused.GetProperty("code").GetString());
+
+        await AssertPublicVersionAsync(first.ResourceId, 2);
+        await other.Client.PostAsJsonAsync(decision, new { decision = "Denied", reason = "Já existe versão nova." })
+            .EnsureStatusAsync(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Publication_during_the_appeal_decision_wins()
+    {
+        var team = await CreateTeamAsync();
+        var other = await factory.CreateUserAsync((Roles.Reviewer, Module));
+        var (first, _, decision, second) = await AppealBeforeNewVersionAsync(team);
+        var secondSubmission = await SubmitAsync(team, second);
+
+        // A versão 2 é publicada depois que a decisão já leu a apelação e o recurso.
+        await using var paused = PausedAt(Permissions.AppealDecide, () =>
+            DecideAsync(team.Reviewer, secondSubmission, "approve").EnsureStatusAsync(HttpStatusCode.OK));
+        await SendAsync(ClientOf(paused, other), HttpMethod.Post, decision, new { decision = "Accepted", reason = "Procede." }, null)
+            .EnsureStatusAsync(HttpStatusCode.Conflict);
+
+        await AssertPublicVersionAsync(first.ResourceId, 2);
+        var version = await (await team.Author.Client.GetAsync(first.Url)).ReadJsonAsync();
+        Assert.Equal("Rejected", version.GetProperty("versionStatus").GetString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Older_version_is_not_approved_over_a_newer_published_one(bool duringApproval)
+    {
+        var team = await CreateTeamAsync();
+        var other = await factory.CreateUserAsync((Roles.Reviewer, Module));
+        var draft = await CreateDraftAsync(team);
+        var submission = await SubmitAsync(team, draft);
+
+        if (!duringApproval)
+        {
+            await PublishSecondVersionAsync(draft.ResourceId);
+        }
+
+        await using var paused = PausedAt(Permissions.ReviewApprove, () =>
+            duringApproval ? PublishSecondVersionAsync(draft.ResourceId) : Task.CompletedTask);
+        await SendAsync(ClientOf(paused, other), HttpMethod.Post, $"/api/v1/moderation/submissions/{submission}/approve", null, null)
+            .EnsureStatusAsync(HttpStatusCode.Conflict);
+
+        await AssertPublicVersionAsync(draft.ResourceId, 2);
+        await DecideAsync(other, submission, "reject", new { justification = "Já existe versão nova." })
+            .EnsureStatusAsync(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_publication_and_appeal_decision_keep_the_newer_version()
+    {
+        var team = await CreateTeamAsync();
+        var other = await factory.CreateUserAsync((Roles.Reviewer, Module));
+        var (first, _, decision, second) = await AppealBeforeNewVersionAsync(team);
+        var secondSubmission = await SubmitAsync(team, second);
+
+        var approval = DecideAsync(team.Reviewer, secondSubmission, "approve");
+        var acceptance = other.Client.PostAsJsonAsync(decision, new { decision = "Accepted", reason = "Procede." });
+        await Task.WhenAll(approval, acceptance);
+
+        await approval.EnsureStatusAsync(HttpStatusCode.OK);
+        await acceptance.EnsureStatusAsync(HttpStatusCode.Conflict);
+        await AssertPublicVersionAsync(first.ResourceId, 2);
+    }
+
+    // O fluxo normal não deixa a versão 2 avançar com a 1 em revisão; grava direto para provar a defesa.
+    private async Task PublishSecondVersionAsync(string resourceId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var resource = await context.Resources.SingleAsync(r => r.Id == Guid.Parse(resourceId));
+        var now = DateTimeOffset.UtcNow;
+        context.ResourceVersions.Add(new ResourceVersion
+        {
+            ResourceId = resource.Id,
+            Number = 2,
+            Status = VersionStatus.Published,
+            Title = "Versão nova",
+            Slug = "versao-nova",
+            Language = "pt-BR",
+            CreatedAt = now,
+            UpdatedAt = now,
+            PublishedAt = now
+        });
+        resource.PublishedVersionNumber = 2;
+        resource.Revision = Guid.NewGuid();
+        await context.SaveChangesAsync();
+    }
+
+    private WebApplicationFactory<Program> PausedAt(string permission, Func<Task> action) =>
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<IAccessService>(provider =>
+                new PausingAccessService(ActivatorUtilities.CreateInstance<AccessService>(provider), permission, action))));
+
+    private static HttpClient ClientOf(WebApplicationFactory<Program> paused, TestUser user)
+    {
+        var client = paused.CreateClient();
+        client.DefaultRequestHeaders.Authorization = user.Client.DefaultRequestHeaders.Authorization;
+        return client;
+    }
+
+    /// <summary>Executa uma ação concorrente no meio da requisição, quando ela consulta a permissão.</summary>
+    private sealed class PausingAccessService(IAccessService inner, string permission, Func<Task> action) : IAccessService
+    {
+        public async Task<ModuleScope> ScopeAsync(Actor actor, string requested, CancellationToken cancellationToken)
+        {
+            if (requested == permission)
+            {
+                await action();
+            }
+
+            return await inner.ScopeAsync(actor, requested, cancellationToken);
+        }
     }
 
     [Fact]
