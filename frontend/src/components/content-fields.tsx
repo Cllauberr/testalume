@@ -67,7 +67,7 @@ export function ContentFields({
       </label>
       <label>
         Pré-condições (uma por linha)
-        <textarea name="preconditions" defaultValue={content?.details.preconditions?.join("\n")} />
+        <textarea name="preconditions" defaultValue={content?.details.preconditions.join("\n")} />
       </label>
 
       {/* Os nomes vão junto porque a API não informa o de um termo arquivado depois que a tela abriu. */}

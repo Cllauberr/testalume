@@ -32,7 +32,7 @@ export function ContentView({
           </section>
         );
       })}
-      {!!details.preconditions?.length && (
+      {details.preconditions.length > 0 && (
         <section>
           <h2>Pré-condições</h2>
           <ul>{details.preconditions.map((item, index) => <li key={index}>{item}</li>)}</ul>

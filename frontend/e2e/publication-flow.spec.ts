@@ -217,6 +217,19 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     const draftUrl = versionUrl(page);
     token = (await call(request, "POST", "/identity/sessions", undefined, { email: author, password })).body.accessToken;
 
+    // Os três começam vazios; esvaziar um campo preenchido também precisa chegar à API.
+    const optionalContent = async () => {
+      const { summary, changeSummary, details } = (await call(request, "GET", draftUrl, token)).body.content;
+      return [summary, changeSummary, details.preconditions];
+    };
+    expect(await optionalContent()).toEqual([null, null, []]);
+    for (const [value, expected] of [["Texto", ["Texto", "Texto", ["Texto"]]], ["", [null, null, []]]] as const) {
+      for (const name of [/^Resumo$/, /^Resumo da alteração/, /^Pré-condições/]) await page.getByRole("textbox", { name }).fill(value);
+      await page.getByRole("button", { name: "Salvar rascunho" }).click();
+      await expect(async () => expect(await optionalContent()).toEqual(expected)).toPass({ timeout: 10_000 });
+      await expect(page.getByRole("button", { name: "Salvar rascunho" })).toBeEnabled();
+    }
+
     // Duas gravações seguidas confirmam que o ETag novo chega ao formulário.
     for (const summary of ["Primeira revisão", "Segunda revisão"]) {
       await page.getByRole("textbox", { name: "Resumo", exact: true }).fill(summary);
@@ -316,6 +329,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
   const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
     name: `Escolha ${run}`,
     slug: `escolha-${run}`,
+    parentCategoryId: null,
     isPublishable: true,
   })).body;
   const { resourceId } = (await call(request, "POST", "/resources", token, {
@@ -323,10 +337,12 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
     categoryId,
     initialVersion: {
       title: `Escolha de termos ${run}`,
+      summary: null,
       language: "pt-BR",
+      changeSummary: null,
       origin: "Original",
       aiAssisted: false,
-      details: { kind: "test-case", priority: "P2", steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
+      details: { kind: "test-case", priority: "P2", preconditions: [], steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
       sources: [],
       termIds: [technology.termId],
     },
@@ -436,6 +452,7 @@ test("sem JavaScript, o autor se cadastra, entra, cria e salva; envio de outro s
   const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
     name: `Sem script ${run}`,
     slug: `sem-script-${run}`,
+    parentCategoryId: null,
     isPublishable: true,
   })).body;
 
@@ -506,6 +523,7 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
   const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
     name: `Filtro ${run}`,
     slug: `filtro-${run}`,
+    parentCategoryId: null,
     isPublishable: true,
   })).body;
   const publish = async (title: string, termIds: string[]) => {
@@ -514,10 +532,12 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
       categoryId,
       initialVersion: {
         title: `${title} ${run}`,
+        summary: null,
         language: "pt-BR",
+        changeSummary: null,
         origin: "Original",
         aiAssisted: false,
-        details: { kind: "test-case", priority: "P2", steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
+        details: { kind: "test-case", priority: "P2", preconditions: [], steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
         sources: [],
         termIds,
       },
@@ -651,7 +671,7 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
 test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página de categorias", async ({ page, request }) => {
   const token = await signInAsNewAdmin(page, request, `categories-${run}@example.test`);
   const categories = "/taxonomies/test-case-library/categories";
-  const create = async (name: string, slug: string, parentCategoryId?: string) =>
+  const create = async (name: string, slug: string, parentCategoryId: string | null = null) =>
     (await call(request, "POST", categories, token, { name, slug, parentCategoryId, isPublishable: true })).body.categoryId;
   await createMany(100, (i) => create(`Lote ${i}`, `lote-${run}-${i}`));
   const parentId = await create(`Zona ${run}`, `zona-${run}`);
@@ -666,6 +686,13 @@ test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página d
   await page.reload();
   await expect(child.getByLabel("Nome")).toHaveValue(`Filha editada ${run}`);
   await expect(child.getByLabel("Categoria-pai")).toHaveValue(parentId);
+
+  await child.getByLabel("Categoria-pai").selectOption("");
+  await child.getByRole("button", { name: "Salvar" }).click();
+  await expect(child.getByRole("status")).toContainText("Categoria salva");
+  await page.reload();
+  await expect(child.getByLabel("Nome")).toHaveValue(`Filha editada ${run}`);
+  await expect(child.getByLabel("Categoria-pai")).toHaveValue("");
 
   await page.goto("/author/new");
   await page.getByLabel("Categoria").selectOption({ label: `Zona ${run}` });

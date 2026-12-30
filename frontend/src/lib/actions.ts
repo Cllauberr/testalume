@@ -135,9 +135,9 @@ function content(data: FormData) {
 
   return {
     title: text(data, "title"),
-    summary: optional(data, "summary"),
+    summary: text(data, "summary") || null,
     language: text(data, "language"),
-    changeSummary: optional(data, "changeSummary"),
+    changeSummary: text(data, "changeSummary") || null,
     origin: text(data, "origin"),
     aiAssisted: data.get("aiAssisted") === "on",
     details: {
@@ -292,7 +292,7 @@ export async function saveCategory(_: FormState, data: FormData): Promise<FormSt
     body: {
       name: text(data, "name"),
       slug: text(data, "slug"),
-      parentCategoryId: optional(data, "parentCategoryId"),
+      parentCategoryId: text(data, "parentCategoryId") || null,
       isPublishable: data.get("isPublishable") === "on",
     },
   });
