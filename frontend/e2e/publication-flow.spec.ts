@@ -235,6 +235,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByRole("link", { name: title }).click();
     await expect(page.getByRole("region", { name: "Tags" }).getByRole("listitem")).toHaveText([tag]);
     await expect(page.getByRole("region", { name: "Tecnologias" }).getByRole("listitem")).toHaveText([technology]);
+    for (const name of [tag, technology]) await expect(page.getByRole("link", { name })).toHaveCount(0);
     await page.getByRole("button", { name: "Aprovar e publicar" }).click();
     await expect(page.getByRole("status")).toContainText("Decisão registrada");
   });
@@ -274,6 +275,9 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await expect(page.getByText("O acesso fica bloqueado por cinco minutos")).toBeVisible();
     await expect(page.getByRole("region", { name: "Tags" }).getByRole("listitem")).toHaveText([tag]);
     await expect(page.getByRole("region", { name: "Tecnologias" }).getByRole("listitem")).toHaveText([technology]);
+    for (const [index, name] of [tag, technology].entries()) {
+      await expect(page.getByRole("link", { name })).toHaveAttribute("href", `/?termId=${terms[index].termId}`);
+    }
     await expect(page.getByRole("heading", { name: "Arquivar" })).toHaveCount(0);
   });
 });

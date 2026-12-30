@@ -2,14 +2,17 @@ import Link from "next/link";
 import type { Schemas } from "@/lib/api";
 import { TERM_TYPES } from "@/lib/term-types";
 
+/** `linkTerms` leva cada termo ao catálogo filtrado; sem ele, são só texto, para não tirar ninguém de um formulário. */
 export function ContentView({
   details,
   sources,
   terms,
+  linkTerms = false,
 }: {
   details: Schemas["TestCaseDetails"];
   sources?: Schemas["Source"][];
   terms: Schemas["TermSummary"][];
+  linkTerms?: boolean;
 }) {
   return (
     <div className="stack">
@@ -19,7 +22,13 @@ export function ContentView({
         return items.length > 0 && (
           <section key={type} aria-labelledby={type}>
             <h2 id={type}>{plural}</h2>
-            <ul>{items.map((term) => <li key={term.termId}><Link href={`/?termId=${term.termId}`}>{term.name}</Link></li>)}</ul>
+            <ul>
+              {items.map((term) => (
+                <li key={term.termId}>
+                  {linkTerms ? <Link href={`/?termId=${term.termId}`}>{term.name}</Link> : term.name}
+                </li>
+              ))}
+            </ul>
           </section>
         );
       })}

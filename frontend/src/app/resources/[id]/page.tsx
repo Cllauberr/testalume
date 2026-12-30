@@ -18,7 +18,7 @@ export default async function ResourcePage({ params }: PageProps<"/resources/[id
         {new Date(data.version.updatedAt).toLocaleDateString("pt-BR")}
       </p>
       {data.version.summary && <p>{data.version.summary}</p>}
-      <ContentView details={data.details} sources={data.sources} terms={data.terms} />
+      <ContentView details={data.details} sources={data.sources} terms={data.terms} linkTerms />
 
       {hasRole(me, "EditorialAdmin") && (
         <section className="card">
