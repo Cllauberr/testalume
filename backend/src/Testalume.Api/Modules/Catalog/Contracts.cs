@@ -276,7 +276,6 @@ public sealed class SearchQuery : PageQuery
 
 public sealed class ContributionQuery : PageQuery
 {
-    [EnumDataType(typeof(VersionStatus))]
     public VersionStatus? VersionStatus { get; init; }
 }
 
@@ -293,7 +292,6 @@ public sealed class CategoryQuery : PageQuery
 
 public sealed class TermQuery : PageQuery
 {
-    [EnumDataType(typeof(TermType))]
     public TermType? Type { get; init; }
 
     public bool IncludeArchived { get; init; }

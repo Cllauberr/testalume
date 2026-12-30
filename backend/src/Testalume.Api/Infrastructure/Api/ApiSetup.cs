@@ -12,13 +12,15 @@ public static class ApiSetup
             {
                 options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
                 options.ModelMetadataDetailsProviders.Add(new NoNullCharacterMetadataProvider());
+                options.ModelMetadataDetailsProviders.Add(new KeepEmptyStringMetadataProvider());
+                options.ModelBinderProviders.Insert(0, new ExactEnumModelBinderProvider());
             })
             .AddJsonOptions(options =>
             {
                 options.AllowInputFormatterExceptionMessages = false;
                 options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
                 options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
-                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+                options.JsonSerializerOptions.Converters.Add(new ExactEnumJsonConverterFactory());
             });
 
         services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDetailsDefaults.Apply);
