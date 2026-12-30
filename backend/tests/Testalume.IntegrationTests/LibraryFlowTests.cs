@@ -956,6 +956,21 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     }
 
     [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_terms_with_the_same_slug_create_only_one()
+    {
+        var admin = await CreateEditorialAdminAsync();
+        var slug = $"t-{Guid.NewGuid():N}";
+
+        Task<HttpResponseMessage>? second = null;
+        await using var paused = StartedBeforeSave(() => second = PostTermAsync(admin.Client, "Tag", slug));
+        await PostTermAsync(ClientOf(paused, admin), "Tag", slug).EnsureStatusAsync(HttpStatusCode.Conflict);
+
+        await second!.EnsureStatusAsync(HttpStatusCode.Created);
+        Assert.Single((await ListTermsAsync(admin.Client, "&includeArchived=true")).Select(ReadTerm), t => t.Slug == slug);
+    }
+
+    [Fact]
     public async Task Invalid_or_oversized_content_is_rejected()
     {
         var team = await CreateTeamAsync();
@@ -975,11 +990,73 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         textualNumber["details"]!["steps"]![0]!["order"] = "1";
         await CreateAsync(textualNumber).EnsureStatusAsync(HttpStatusCode.BadRequest);
 
-        var numericEnum = System.Text.Json.JsonSerializer.SerializeToNode(Content("x"))!;
-        numericEnum["details"]!["priority"] = 1;
-        await CreateAsync(numericEnum).EnsureStatusAsync(HttpStatusCode.BadRequest);
-
         await CreateAsync(Content(new string('a', 200_000))).EnsureStatusAsync(HttpStatusCode.RequestEntityTooLarge);
+    }
+
+    [Fact]
+    public async Task Fixed_options_in_the_body_accept_only_one_exact_value()
+    {
+        var team = await CreateTeamAsync();
+
+        Task<HttpResponseMessage> CreateAsync(string field, JsonNode? value)
+        {
+            var content = JsonSerializer.SerializeToNode(Content("x"))!;
+            (field == "priority" ? content["details"]! : content)[field] = value;
+            return team.Author.Client.PostAsJsonAsync(
+                "/api/v1/resources", new { moduleKey = Module, categoryId = team.CategoryId, initialVersion = content });
+        }
+
+        foreach (var (field, valid, combined) in new[]
+                 {
+                     ("origin", "External", "Original, External"),
+                     ("priority", "P1", "P0, P1"),
+                     ("language", "en-US", "pt-BR, en-US")
+                 })
+        {
+            foreach (var invalid in new JsonNode?[] { combined, "", " ", "0", 0, null, valid.ToLowerInvariant(), $" {valid}" })
+            {
+                await CreateAsync(field, invalid?.DeepClone()).EnsureStatusAsync(HttpStatusCode.BadRequest);
+            }
+
+            await CreateAsync(field, valid).EnsureStatusAsync(HttpStatusCode.Created);
+        }
+
+        foreach (var invalid in new[] { "Tag, Technology", "Tag,Tag", "", "0", "tag" })
+        {
+            await PostTermAsync(team.Admin.Client, invalid, $"t-{Guid.NewGuid():N}").EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+    }
+
+    [Theory]
+    [InlineData("/api/v1/terms", "type", "Tag", "Technology")]
+    [InlineData("/api/v1/me/contributions", "versionStatus", "Draft", "InReview")]
+    [InlineData("/api/v1/resources", "language", "pt-BR", "en-US")]
+    [InlineData("/api/v1/resources", "sort", "updatedAtDesc", "titleAsc")]
+    [InlineData("/api/v1/resources", "moduleKey", Module, Module)]
+    [InlineData("/api/v1/moderation/queue", "moduleKey", Module, Module)]
+    public async Task Fixed_options_in_the_query_accept_only_one_exact_value(string path, string name, string first, string second)
+    {
+        var user = await (await factory.CreateUserAsync((Roles.Contributor, Module), (Roles.Reviewer, Module))).EnableMfaAsync();
+
+        foreach (var invalid in new[] { $"{first},{second}", $"{first}, {second}", "", " ", "0", first.ToUpperInvariant(), $" {first}" })
+        {
+            var response = await user.Client.GetAsync($"{path}?{name}={Uri.EscapeDataString(invalid)}")
+                .EnsureStatusAsync(HttpStatusCode.BadRequest);
+            Assert.Equal("validation_error", (await response.ReadJsonAsync()).GetProperty("code").GetString());
+        }
+
+        await user.Client.GetAsync(path).EnsureStatusAsync(HttpStatusCode.OK);
+        await user.Client.GetAsync($"{path}?{name}={first}").EnsureStatusAsync(HttpStatusCode.OK);
+        await user.Client.GetAsync($"{path}?{name}={second}").EnsureStatusAsync(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Repeated_type_filter_is_refused_and_blank_search_is_not()
+    {
+        var anonymous = factory.CreateClient();
+
+        await anonymous.GetAsync($"{Terms}?type=Tag&type=Technology").EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await anonymous.GetAsync("/api/v1/resources?q=").EnsureStatusAsync(HttpStatusCode.OK);
     }
 
     [Fact]
