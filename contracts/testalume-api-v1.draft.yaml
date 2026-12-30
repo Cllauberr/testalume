@@ -37,7 +37,12 @@ paths:
       parameters:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PageSize' }
-        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - name: q
+          in: query
+          description: |
+            Palavras separadas por espaço; todas precisam aparecer no título, no resumo ou no conteúdo do módulo, em qualquer ordem e mesmo como parte de outra.
+            Acentos e maiúsculas não importam, e `%`, `_` e `\` são texto comum; vale a versão publicada vigente. Vazio não filtra, e o texto não muda a ordenação.
+          schema: { type: string, maxLength: 100 }
         - { name: moduleKey, in: query, schema: { $ref: '#/components/schemas/ModuleKey' } }
         - { name: categoryId, in: query, schema: { type: string } }
         - name: termId

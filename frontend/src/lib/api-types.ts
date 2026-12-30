@@ -1133,6 +1133,10 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["Page"];
                 pageSize?: components["parameters"]["PageSize"];
+                /**
+                 * @description Palavras separadas por espaço; todas precisam aparecer no título, no resumo ou no conteúdo do módulo, em qualquer ordem e mesmo como parte de outra.
+                 *     Acentos e maiúsculas não importam, e `%`, `_` e `\` são texto comum; vale a versão publicada vigente. Vazio não filtra, e o texto não muda a ordenação.
+                 */
                 q?: string;
                 moduleKey?: components["schemas"]["ModuleKey"];
                 categoryId?: string;
