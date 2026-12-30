@@ -403,6 +403,62 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
   });
 });
 
+test("sem JavaScript, o autor se cadastra, entra, cria e salva; envio de outro site é recusado", async ({ page, request, browser }) => {
+  const token = await signInAsNewAdmin(page, request, `nojs-admin-${run}@example.test`);
+  // Tecnologias, porque sem JavaScript só aparecem os 20 primeiros termos, e os outros testes criam muitas tags.
+  const create = async (name: string) =>
+    (await call(request, "POST", "/terms", token, { type: "Technology", name: `${name} ${run}`, slug: `${name.toLowerCase()}-${run}` })).body;
+  const kept = await create("Mantida");
+  const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
+    name: `Sem script ${run}`,
+    slug: `sem-script-${run}`,
+    isPublishable: true,
+  })).body;
+
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL: "http://localhost:3099" });
+  const tab = await context.newPage();
+  const author = `nojs-author-${run}@example.test`;
+  const summary = tab.getByRole("textbox", { name: "Resumo", exact: true });
+  const save = tab.getByRole("button", { name: "Salvar rascunho" });
+
+  await test.step("cadastro, entrada, criação e gravação", async () => {
+    await register(tab, author);
+    grant(author, "Contributor");
+    await signIn(tab, author);
+    await tab.goto("/author/new");
+    await tab.getByLabel("Categoria").selectOption(categoryId);
+    await tab.getByLabel("Título", { exact: true }).fill(`Sem script ${run}`);
+    await tab.getByLabel("Ação 1").fill("Agir");
+    await tab.getByLabel("Resultado esperado 1").fill("Resultado");
+    await tab.getByLabel(kept.name).check();
+    await tab.getByRole("button", { name: "Criar rascunho" }).click();
+    await expect(tab.getByTestId("status")).toHaveText("Draft");
+  });
+
+  await test.step("o mesmo envio só é aceito quando parte do próprio site", async () => {
+    await summary.fill("Salvo sem script");
+    const [sent] = await Promise.all([tab.waitForRequest((item) => item.method() === "POST"), save.click()]);
+    await expect(tab.getByRole("status")).toContainText("Rascunho salvo");
+    await expect(summary).toHaveValue("Salvo sem script");
+
+    const { "content-type": type } = await sent.allHeaders();
+    const resend = async (origin: string) => {
+      const response = await context.request.post(sent.url(), {
+        data: sent.postDataBuffer()!,
+        headers: { "Content-Type": type, Origin: origin },
+      });
+      return response.status();
+    };
+    expect(await resend("http://localhost:3099")).toBe(200);
+    for (const origin of ["http://outro.test", "null"]) expect(await resend(origin), origin).toBe(500);
+  });
+
+  await test.step("o endereço da página não vai para outros sites", async () => {
+    expect((await tab.goto("/"))!.headers()["referrer-policy"]).toBe("same-origin");
+  });
+  await context.close();
+});
+
 test("filtrar o catálogo por termos, com busca, páginas e endereço inválido", async ({ page, request, browser }) => {
   const [author, reviewer] = ["filter-author", "filter-reviewer"].map((name) => `${name}-${run}@example.test`);
   const token = await signInAsNewAdmin(page, request, author);

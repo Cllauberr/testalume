@@ -9,7 +9,8 @@ const config: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          // Com "no-referrer", o envio sem JavaScript leva "Origin: null" e o Next recusa a Server Action.
+          { key: "Referrer-Policy", value: "same-origin" },
         ],
       },
     ];
