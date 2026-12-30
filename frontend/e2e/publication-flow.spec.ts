@@ -510,6 +510,22 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
     await expect(filters.getByRole("listitem")).toHaveCount(5);
   });
 
+  await test.step("com termos demais para listar, a página não cresce e oferece só limpar", async () => {
+    const address = (count: number) =>
+      `/?q=especial&${Array.from({ length: count }, (_, i) => `termId=00000000-0000-4000-8000-${String(i).padStart(12, "0")}`).join("&")}`;
+    await page.goto(address(10));
+    await expect(filters.getByRole("listitem")).toHaveCount(10);
+
+    await page.goto(address(11));
+    await expect(page.getByText("O filtro aceita até 5 termos e há 11.")).toBeVisible();
+    await expect(filters).toHaveCount(0);
+    await page.getByRole("link", { name: "Limpar busca e filtros" }).click();
+    await expect(results).toHaveCount(20);
+
+    const large = await (await page.goto(address(300)))!.body();
+    expect(large.length).toBeLessThan(300_000);
+  });
+
   await test.step("sem JavaScript, os termos do caso levam ao catálogo e o filtro funciona", async () => {
     const context = await browser.newContext({ javaScriptEnabled: false, baseURL: "http://localhost:3099" });
     const tab = await context.newPage();

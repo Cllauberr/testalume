@@ -3,6 +3,9 @@ import { TermPicker } from "@/components/term-picker";
 import { isId, load, loadActiveTerms, type Schemas } from "@/lib/api";
 import { MAX_FILTER_TERMS } from "@/lib/term-types";
 
+/** Cada link "Remover" repete os outros termos: sem teto, a página cresceria ao quadrado. */
+const MAX_LISTED_TERMS = 10;
+
 export default async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.slice(0, 100) : "";
@@ -10,6 +13,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const requested = [params.termId ?? []].flat();
   const termIds = [...new Set(requested.filter(isId).map((termId) => termId.toLowerCase()))];
   const tooMany = termIds.length > MAX_FILTER_TERMS;
+  const listedIds = termIds.length > MAX_LISTED_TERMS ? [] : termIds;
 
   const query = new URLSearchParams({ page: String(page), ...(q && { q }) });
   for (const termId of termIds) query.append("termId", termId);
@@ -19,8 +23,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   ]);
 
   // A lista pública não traz termos arquivados: eles continuam filtrando, mas sem nome.
-  const known = activeTerms.filter((term) => termIds.includes(term.termId));
-  const unnamed = termIds.filter((termId) => !known.some((term) => term.termId === termId));
+  const known = activeTerms.filter((term) => listedIds.includes(term.termId));
+  const unnamed = listedIds.filter((termId) => !known.some((term) => term.termId === termId));
   const filters = [...known, ...unnamed.map((termId) => ({ termId, name: "Termo arquivado ou desconhecido" }))];
   const href = (selected: string[], number?: number) => ({
     pathname: "/",
@@ -71,7 +75,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       )}
       {!data ? (
         <p role="alert" className="alert">
-          O filtro aceita até {MAX_FILTER_TERMS} termos e há {termIds.length}. Remova alguns para ver os casos.
+          O filtro aceita até {MAX_FILTER_TERMS} termos e há {termIds.length}.{" "}
+          {filters.length > 0 ? "Remova alguns para ver os casos." : <Link href="/">Limpar busca e filtros</Link>}
         </p>
       ) : data.items.length === 0 ? (
         q || termIds.length > 0 ? (
