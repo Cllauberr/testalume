@@ -691,6 +691,40 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Category_updates_refuse_a_malformed_etag()
+    {
+        var admin = await (await factory.CreateUserAsync((Roles.EditorialAdmin, Module))).EnableMfaAsync();
+        var category = await CreateCategoryAsync(admin);
+
+        foreach (var malformed in new[]
+                 {
+                     "x", "\"\"", category.ETag.Trim('"'), category.ETag.TrimEnd('"'), $"W/{category.ETag}",
+                     $"{category.ETag}, \"x\""
+                 })
+        {
+            await EditCategoryAsync(admin.Client, category.Id, malformed)
+                .EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        }
+
+        Assert.Equal(category, await FindCategoryAsync(admin, category.Id));
+    }
+
+    [Fact]
+    public async Task Categories_reject_a_cycle_of_three()
+    {
+        var admin = await (await factory.CreateUserAsync((Roles.EditorialAdmin, Module))).EnableMfaAsync();
+        var a = await CreateCategoryAsync(admin);
+        var b = await CreateCategoryAsync(admin);
+        var c = await CreateCategoryAsync(admin);
+        await EditCategoryAsync(admin.Client, b.Id, b.ETag, parentId: a.Id).EnsureStatusAsync(HttpStatusCode.OK);
+        await EditCategoryAsync(admin.Client, c.Id, c.ETag, parentId: b.Id).EnsureStatusAsync(HttpStatusCode.OK);
+
+        await EditCategoryAsync(admin.Client, a.Id, a.ETag, parentId: c.Id).EnsureStatusAsync(HttpStatusCode.BadRequest);
+
+        Assert.Equal(a, await FindCategoryAsync(admin, a.Id));
+    }
+
+    [Fact]
     [Trait("Category", "Concurrency")]
     public async Task Simultaneous_category_edits_do_not_overwrite_each_other()
     {
