@@ -47,6 +47,8 @@ internal sealed class VersionDetailsSchemaFilter(IEnumerable<ContentModule> modu
             var formats = modules.ToDictionary(
                 m => m.Kind, m => context.SchemaGenerator.GenerateSchema(m.DetailsType, context.SchemaRepository));
             schema.OneOf = [.. formats.Values];
+            // Os campos são de cada formato; proibi-los aqui recusaria todo details válido.
+            schema.AdditionalPropertiesAllowed = true;
             schema.Discriminator = new OpenApiDiscriminator
             {
                 PropertyName = VersionDetailsFormat.Discriminator,

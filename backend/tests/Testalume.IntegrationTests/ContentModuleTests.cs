@@ -194,5 +194,9 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
             schemas.GetProperty(nameof(VersionDetailsDto)).GetProperty("discriminator").GetProperty("mapping")
                 .EnumerateObject().Select(kind => kind.Name));
         Assert.Equal(2, schemas.GetProperty(nameof(VersionDetailsDto)).GetProperty("oneOf").GetArrayLength());
+
+        // Só o formato de cada módulo proíbe campos: no esquema comum, a proibição recusaria os campos do módulo.
+        Assert.False(schemas.GetProperty(nameof(VersionDetailsDto)).TryGetProperty("additionalProperties", out _));
+        Assert.False(schemas.GetProperty(nameof(SampleDetailsDto)).GetProperty("additionalProperties").GetBoolean());
     }
 }
