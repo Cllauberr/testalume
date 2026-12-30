@@ -850,6 +850,9 @@ namespace Testalume.Migrations
                 {
                     b.HasBaseType("Testalume.Modules.Catalog.Domain.VersionDetails");
 
+                    b.Property<string>("Objective")
+                        .HasColumnType("text");
+
                     b.PrimitiveCollection<List<string>>("Preconditions")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -858,9 +861,15 @@ namespace Testalume.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Risk")
+                        .HasColumnType("text");
+
                     b.Property<string>("Steps")
                         .IsRequired()
                         .HasColumnType("jsonb");
+
+                    b.Property<string>("TestType")
+                        .HasColumnType("text");
 
                     b.ToTable("TestCaseDetails", (string)null);
                 });

@@ -81,6 +81,9 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
     private static readonly object TestCase = new
     {
         kind = "test-case",
+        objective = (string?)null,
+        testType = (string?)null,
+        risk = (string?)null,
         priority = "P2",
         preconditions = Array.Empty<string>(),
         steps = new[] { new { order = 1, action = "a", expectedResult = "b" } }

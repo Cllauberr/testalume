@@ -8,6 +8,9 @@ public sealed class TestCaseModule() : ContentModule<TestCaseDetails, TestCaseDe
 {
     protected override void Apply(TestCaseDetailsDto content, TestCaseDetails details)
     {
+        details.Objective = content.Objective;
+        details.TestType = content.TestType;
+        details.Risk = content.Risk;
         details.Priority = content.Priority;
         details.Preconditions = content.Preconditions.ToList();
         details.Steps = content.Steps
@@ -17,6 +20,9 @@ public sealed class TestCaseModule() : ContentModule<TestCaseDetails, TestCaseDe
 
     protected override TestCaseDetailsDto ToDto(TestCaseDetails details) => new()
     {
+        Objective = details.Objective,
+        TestType = details.TestType,
+        Risk = details.Risk,
         Priority = details.Priority,
         Preconditions = details.Preconditions,
         Steps = details.Steps.OrderBy(s => s.Order)
@@ -25,5 +31,9 @@ public sealed class TestCaseModule() : ContentModule<TestCaseDetails, TestCaseDe
     };
 
     protected override IEnumerable<string> SearchableTexts(TestCaseDetails details) =>
-        [.. details.Preconditions, .. details.Steps.SelectMany(s => new[] { s.Action, s.ExpectedResult })];
+        [
+            .. new[] { details.Objective }.OfType<string>(),
+            .. details.Preconditions,
+            .. details.Steps.SelectMany(s => new[] { s.Action, s.ExpectedResult })
+        ];
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -90,7 +91,7 @@ public sealed class MigrationTests
         const string before = "TaxonomyTerms";
         const string rows = """
             SELECT to_jsonb(v)::text AS "Value" FROM "ResourceVersions" v
-            UNION ALL SELECT to_jsonb(d)::text FROM "TestCaseDetails" d
+            UNION ALL SELECT (to_jsonb(d) - ARRAY['Objective', 'TestType', 'Risk'])::text FROM "TestCaseDetails" d
             UNION ALL SELECT (to_jsonb(t) - 'SearchName')::text FROM "TaxonomyTerms" t
             """;
         const string link = """
@@ -143,7 +144,7 @@ public sealed class MigrationTests
         const string before = "VersionTerms";
         const string rows = """
             SELECT to_jsonb(v)::text AS "Value" FROM "ResourceVersions" v
-            UNION ALL SELECT to_jsonb(d)::text FROM "TestCaseDetails" d
+            UNION ALL SELECT (to_jsonb(d) - ARRAY['Objective', 'TestType', 'Risk'])::text FROM "TestCaseDetails" d
             """;
         // Todos os caracteres do plano básico que a API aceita. O espaço os separa porque a ordem entre
         // acentos seguidos, fora dos que a busca ignora, varia com a versão do Unicode do banco e do sistema.
@@ -253,6 +254,72 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task Existing_test_cases_are_kept_without_objective_type_or_risk()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var author = await factory.CreateUserAsync((Roles.Contributor, "test-case-library"));
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var migrator = context.GetService<IMigrator>();
+        const string before = "TermSearchNames";
+        const string rows = """
+            SELECT to_jsonb(v)::text AS "Value" FROM "ResourceVersions" v
+            UNION ALL SELECT (to_jsonb(d) - ARRAY['Objective', 'TestType', 'Risk'])::text FROM "TestCaseDetails" d
+            UNION ALL SELECT to_jsonb(t)::text FROM "VersionSearchTexts" t
+            """;
+        await migrator.MigrateAsync(before);
+        // O texto de busca é o que a API gravava antes dos três campos.
+        await context.Database.ExecuteSqlAsync($$"""
+            INSERT INTO "TaxonomyCategories" ("Id", "ModuleKey", "Name", "Slug", "IsPublishable", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000c1', 'test-case-library', 'c', 'c', true, gen_random_uuid());
+            INSERT INTO "Resources" ("Id", "ModuleKey", "CategoryId", "Availability", "PublishedVersionNumber", "CreatedAt", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 'test-case-library', '00000000-0000-0000-0000-0000000000c1',
+                'Active', 1, now(), gen_random_uuid());
+            INSERT INTO "ResourceVersions" ("ResourceId", "Number", "Status", "Title", "Slug", "Language", "Origin", "AiAssisted",
+                "CreatedAt", "UpdatedAt", "PublishedAt", "Revision", "Sources")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 1, 'Published', 'Título', 'titulo', 'pt-BR', 'Original', false,
+                now(), now(), now(), gen_random_uuid(), '[]');
+            INSERT INTO "TestCaseDetails" ("ResourceId", "VersionNumber", "Priority", "Preconditions", "Steps")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 1, 'P1', ARRAY['Pré'],
+                '[{"Order": 1, "Action": "Ação", "ExpectedResult": "Fim"}]');
+            INSERT INTO "VersionSearchTexts" ("ResourceId", "VersionNumber", "Text")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 1, E'titulo\npre\nacao\nfim');
+            INSERT INTO "VersionContributors" ("ResourceId", "VersionNumber", "UserId", "IsPrimary")
+            SELECT '00000000-0000-0000-0000-0000000000a1', 1, "Id", true FROM "AspNetUsers" WHERE "Email" = {{author.Email}};
+            """);
+        var expected = await context.Database.SqlQueryRaw<string>(rows).ToListAsync();
+        Assert.Equal(3, expected.Count);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        Assert.False(context.Database.HasPendingModelChanges());
+        Assert.Equal(["Objective YES", "Risk YES", "TestType YES"], await context.Database.SqlQueryRaw<string>("""
+            SELECT concat_ws(' ', column_name, is_nullable, column_default) AS "Value" FROM information_schema.columns
+            WHERE table_name = 'TestCaseDetails' AND column_name IN ('Objective', 'TestType', 'Risk') ORDER BY column_name
+            """).ToListAsync());
+
+        await migrator.MigrateAsync(before);
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        await migrator.MigrateAsync();
+
+        const string versions = "/api/v1/resources/00000000-0000-0000-0000-0000000000a1/versions";
+        var old = JsonNode.Parse(await author.Client.GetStringAsync($"{versions}/1"))!["content"]!;
+        foreach (var field in new[] { "objective", "testType", "risk" })
+        {
+            Assert.True(old["details"]!.AsObject().TryGetPropertyValue(field, out var value));
+            Assert.Null(value);
+        }
+
+        await author.Client.PostAsJsonAsync(versions, old).EnsureStatusAsync(HttpStatusCode.Created);
+        var copy = JsonNode.Parse(await author.Client.GetStringAsync($"{versions}/2"))!["content"]!;
+        Assert.True(JsonNode.DeepEquals(old, copy));
+        var texts = await context.ResourceVersions.AsNoTracking().Select(v => v.SearchText!.Text).ToListAsync();
+        Assert.Equal(["titulo\npre\nacao\nfim", "titulo\npre\nacao\nfim"], texts);
+    }
+
+    [Fact]
     public async Task Search_over_thousands_of_versions_uses_the_index()
     {
         await using var factory = new ApiFactory();
@@ -353,7 +420,7 @@ public sealed class MigrationTests
             FROM "ResourceVersions" v ORDER BY "ResourceId", "Number"
             """;
         const string joinedVersions = """
-            SELECT (to_jsonb(v) || COALESCE(to_jsonb(d) - 'VersionNumber', '{}'))::text AS "Value"
+            SELECT (to_jsonb(v) || COALESCE(to_jsonb(d) - ARRAY['VersionNumber', 'Objective', 'TestType', 'Risk'], '{}'))::text AS "Value"
             FROM "ResourceVersions" v
             LEFT JOIN "TestCaseDetails" d ON d."ResourceId" = v."ResourceId" AND d."VersionNumber" = v."Number"
             ORDER BY v."ResourceId", v."Number"

@@ -53,6 +53,9 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         details = new
         {
             kind = "test-case",
+            objective = (string?)null,
+            testType = (string?)null,
+            risk = (string?)null,
             priority = "P2",
             preconditions = Array.Empty<string>(),
             steps = new[] { new { order = 1, action = "Abrir a página", expectedResult = "A página é exibida" } }
@@ -1175,6 +1178,9 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     [InlineData("summary", "null")]
     [InlineData("changeSummary", "null")]
     [InlineData("details.preconditions", "[]")]
+    [InlineData("details.objective", "null")]
+    [InlineData("details.testType", "null")]
+    [InlineData("details.risk", "null")]
     public async Task Omitting_a_field_does_not_erase_it_but_the_empty_value_does(string path, string empty)
     {
         var team = await CreateTeamAsync();
@@ -1245,7 +1251,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await AssertAsync(c => c["details"]!.AsObject().Remove("kind"), "details.kind");
         await AssertAsync(
             c => c["details"] = new JsonObject { ["kind"] = "test-case" },
-            "details.preconditions", "details.steps", "details.priority");
+            "details.objective", "details.testType", "details.risk", "details.preconditions", "details.steps", "details.priority");
         await AssertAsync(
             c => c["details"]!["steps"]!.AsArray().Add(new JsonObject { ["order"] = 2 }),
             "details.steps[1].action", "details.steps[1].expectedResult");
@@ -1511,23 +1517,26 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         Task<HttpResponseMessage> CreateAsync(string field, JsonNode? value)
         {
             var content = JsonSerializer.SerializeToNode(Content("x"))!;
-            (field == "priority" ? content["details"]! : content)[field] = value;
+            (field is "priority" or "testType" or "risk" ? content["details"]! : content)[field] = value;
             return team.Author.Client.PostAsJsonAsync(
                 "/api/v1/resources", new { moduleKey = Module, categoryId = team.CategoryId, initialVersion = content });
         }
 
-        foreach (var (field, valid, combined) in new[]
+        foreach (var (field, valid, combined, nullable) in new[]
                  {
-                     ("origin", "External", "Original, External"),
-                     ("priority", "P1", "P0, P1"),
-                     ("language", "en-US", "pt-BR, en-US")
+                     ("origin", "External", "Original, External", false),
+                     ("priority", "P1", "P0, P1", false),
+                     ("testType", "Security", "Functional, Security", true),
+                     ("risk", "High", "Low, High", true),
+                     ("language", "en-US", "pt-BR, en-US", false)
                  })
         {
-            foreach (var invalid in new JsonNode?[] { combined, "", " ", "0", 0, null, valid.ToLowerInvariant(), $" {valid}" })
+            foreach (var invalid in new JsonNode?[] { combined, "", " ", "0", 0, valid.ToLowerInvariant(), $" {valid}" })
             {
                 await CreateAsync(field, invalid?.DeepClone()).EnsureStatusAsync(HttpStatusCode.BadRequest);
             }
 
+            await CreateAsync(field, null).EnsureStatusAsync(nullable ? HttpStatusCode.Created : HttpStatusCode.BadRequest);
             await CreateAsync(field, valid).EnsureStatusAsync(HttpStatusCode.Created);
         }
 
@@ -1610,6 +1619,9 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var content = JsonSerializer.SerializeToNode(Content("x"))!;
         content["summary"] = "x";
         content["changeSummary"] = "x";
+        content["details"]!["objective"] = "x";
+        content["details"]!["testType"] = "Security";
+        content["details"]!["risk"] = "High";
         content["details"]!["preconditions"] = new JsonArray("x");
         content["sources"] = new JsonArray(new JsonObject
         {
@@ -1651,7 +1663,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         foreach (var field in new Func<JsonNode, JsonNode>[]
                  {
                      c => c["title"]!, c => c["summary"]!, c => c["changeSummary"]!,
-                     c => c["details"]!["preconditions"]![0]!,
+                     c => c["details"]!["objective"]!, c => c["details"]!["preconditions"]![0]!,
                      c => c["details"]!["steps"]![0]!["action"]!, c => c["details"]!["steps"]![0]!["expectedResult"]!,
                      c => c["sources"]![0]!["url"]!, c => c["sources"]![0]!["title"]!, c => c["sources"]![0]!["publisher"]!,
                      c => c["sources"]![0]!["author"]!, c => c["sources"]![0]!["sourceVersion"]!, c => c["sources"]![0]!["license"]!
@@ -1718,6 +1730,14 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await AssertErrorAsync(d => d["steps"]![0]!["expectedResult"] = " ", "steps[0].expectedResult");
         await AssertErrorAsync(d => d["steps"]![0]!["order"] = 2, "steps");
         await AssertErrorAsync(d => d["steps"] = new JsonArray(), "steps");
+        foreach (var objective in new[] { "", " \n", new string('a', 1001) })
+        {
+            await AssertErrorAsync(d => d["objective"] = objective, "objective");
+        }
+
+        var longest = FullContent();
+        longest["details"]!["objective"] = new string('a', 1000);
+        await CreateAsync(team, longest).EnsureStatusAsync(HttpStatusCode.Created);
         await AssertErrorAsync(d => d["preconditions"] = new JsonArray("a\0b"), "preconditions[0]");
         await AssertErrorAsync(d => d["preconditions"] = new JsonArray(new string('a', 1001)), "preconditions");
         await AssertErrorAsync(
@@ -1749,6 +1769,26 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, WithAction("atrasada"), draft.ETag)
             .EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
         Assert.Equal("depois", await ActionAsync(team, draft.Url));
+    }
+
+    [Theory]
+    [InlineData("objective", "Outro objetivo")]
+    [InlineData("testType", "Usability")]
+    [InlineData("risk", "Low")]
+    public async Task Editing_only_the_objective_the_type_or_the_risk_changes_the_etag(string field, string value)
+    {
+        var team = await CreateTeamAsync();
+        var draft = await ReadDraftAsync(await CreateAsync(team, FullContent()).EnsureStatusAsync(HttpStatusCode.Created));
+        var content = JsonNode.Parse(await team.Author.Client.GetStringAsync(draft.Url))!["content"]!;
+        content["details"]![field] = value;
+
+        var updated = await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, content, draft.ETag)
+            .EnsureStatusAsync(HttpStatusCode.OK);
+
+        Assert.NotEqual(draft.ETag, updated.Headers.ETag!.Tag);
+        Assert.True(JsonNode.DeepEquals(content, JsonNode.Parse(await team.Author.Client.GetStringAsync(draft.Url))!["content"]));
+        await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, FullContent(), draft.ETag)
+            .EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
     }
 
     [Fact]
@@ -1945,9 +1985,10 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Search_sees_only_the_current_published_version(bool inTermName)
+    [InlineData("action")]
+    [InlineData("objective")]
+    [InlineData("term")]
+    public async Task Search_sees_only_the_current_published_version(string place)
     {
         var team = await CreateTeamAsync();
         var platform = await (await factory.CreateUserAsync((Roles.PlatformAdmin, null))).EnableMfaAsync();
@@ -1955,13 +1996,24 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var current = $"w{Guid.NewGuid():N}";
         // Sempre visível, em outra categoria: um item oculto apareceria ao lado dele ou em hasNext.
         var terms = new Dictionary<string, string>();
-        foreach (var word in inTermName ? [old, current] : Array.Empty<string>())
+        foreach (var word in place == "term" ? [old, current] : Array.Empty<string>())
         {
             terms[word] = (await CreateNamedTermAsync(team.Admin, word)).Id;
         }
 
-        JsonNode With(params string[] words) =>
-            inTermName ? WithTerms("Caso", [.. words.Select(word => terms[word])]) : WithAction(string.Join(' ', words));
+        JsonNode With(params string[] words)
+        {
+            if (place == "term")
+            {
+                return WithTerms("Caso", [.. words.Select(word => terms[word])]);
+            }
+
+            var content = FullContent();
+            var owner = place == "action" ? content["details"]!["steps"]![0]! : content["details"]!;
+            owner[place] = string.Join(' ', words);
+            return content;
+        }
+
         var visible = await PublishContentAsync(await CreateTeamAsync(), With(old, current));
 
         async Task AssertHiddenAsync(string word)

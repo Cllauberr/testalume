@@ -11,6 +11,8 @@ internal sealed class TestCaseDetailsConfiguration : IEntityTypeConfiguration<Te
     public void Configure(EntityTypeBuilder<TestCaseDetails> builder)
     {
         builder.ToTable("TestCaseDetails");
+        builder.Property(d => d.TestType).HasConversion<string>();
+        builder.Property(d => d.Risk).HasConversion<string>();
         builder.Property(d => d.Priority).HasConversion<string>();
         // ToJson não serve aqui: OwnsMany é recusado com uma tabela por módulo, e ComplexCollection gera
         // consulta inválida quando há mais de um módulo (EF Core 10).

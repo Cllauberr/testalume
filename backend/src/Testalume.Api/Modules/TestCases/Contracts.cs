@@ -20,6 +20,13 @@ public sealed record TestCaseStepDto
 /// <summary>Detalhes tipados da TestCase Library.</summary>
 public sealed record TestCaseDetailsDto : VersionDetailsDto, IValidatableObject
 {
+    [MaxLength(1000)]
+    public required string? Objective { get; init; }
+
+    public required TestCaseType? TestType { get; init; }
+
+    public required TestCaseRisk? Risk { get; init; }
+
     [Required, MaxLength(25)]
     public required IReadOnlyList<string> Preconditions { get; init; }
 
@@ -30,6 +37,11 @@ public sealed record TestCaseDetailsDto : VersionDetailsDto, IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Objective is not null && string.IsNullOrWhiteSpace(Objective))
+        {
+            yield return new ValidationResult("The objective must not be blank; send null when there is none.", ["objective"]);
+        }
+
         if (Preconditions is not null && Preconditions.Any(p => string.IsNullOrWhiteSpace(p) || p.Length > 1000))
         {
             yield return new ValidationResult("Each precondition must have 1 to 1000 characters.", ["preconditions"]);
