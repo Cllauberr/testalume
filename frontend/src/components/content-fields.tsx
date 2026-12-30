@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { components } from "@/lib/api-types";
 import { MAX_TERMS } from "@/lib/term-types";
+import { NOT_INFORMED, RISKS, TEST_TYPES } from "@/lib/test-case-options";
 import { TermPicker } from "./term-picker";
 
 type Content = components["schemas"]["VersionContent"];
@@ -36,21 +37,16 @@ export function ContentFields({
         Resumo
         <textarea name="summary" maxLength={2000} defaultValue={content?.summary ?? undefined} />
       </label>
+      <label>
+        Objetivo: o que o caso comprova
+        <textarea name="objective" maxLength={1000} defaultValue={content?.details.objective ?? undefined} />
+      </label>
       <div className="row">
         <label>
           Idioma
           <select name="language" defaultValue={content?.language ?? "pt-BR"}>
             <option value="pt-BR">Português</option>
             <option value="en-US">English</option>
-          </select>
-        </label>
-        <label>
-          Prioridade
-          <select name="priority" defaultValue={content?.details.priority ?? "P2"}>
-            <option value="P0">P0 — bloqueador</option>
-            <option value="P1">P1 — alta</option>
-            <option value="P2">P2 — normal</option>
-            <option value="P3">P3 — baixa</option>
           </select>
         </label>
         <label>
@@ -61,6 +57,34 @@ export function ContentFields({
           </select>
         </label>
       </div>
+      <div className="row">
+        <label>
+          Tipo de teste
+          <select name="testType" defaultValue={content?.details.testType ?? ""}>
+            <option value="">{NOT_INFORMED}</option>
+            {Object.entries(TEST_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label>
+          Prioridade
+          <select name="priority" defaultValue={content?.details.priority ?? "P2"} aria-describedby="ajuda-prioridade-risco">
+            <option value="P0">P0 — bloqueador</option>
+            <option value="P1">P1 — alta</option>
+            <option value="P2">P2 — normal</option>
+            <option value="P3">P3 — baixa</option>
+          </select>
+        </label>
+        <label>
+          Risco
+          <select name="risk" defaultValue={content?.details.risk ?? ""} aria-describedby="ajuda-prioridade-risco">
+            <option value="">{NOT_INFORMED}</option>
+            {Object.entries(RISKS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <p id="ajuda-prioridade-risco" className="muted">
+        Prioridade é a ordem de execução; risco é o impacto se o cenário falhar.
+      </p>
       <label className="check">
         <input type="checkbox" name="aiAssisted" defaultChecked={content?.aiAssisted} />
         Conteúdo assistido por IA

@@ -193,6 +193,14 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     terms.push(vendors.find((term: { name: string }) => term.name === vendor));
   });
 
+  // Duas linhas, para notar se o formulário mudar a quebra.
+  const objective = "Conta bloqueada\nnão aceita a senha certa";
+  const expectDetails = async (tab: Page) => {
+    await expect(tab.getByRole("region", { name: "Objetivo" })).toContainText("não aceita a senha certa");
+    await expect(tab.getByText("Tipo de teste: Segurança")).toBeVisible();
+    await expect(tab.getByText("Risco: Alto")).toBeVisible();
+  };
+
   let versionPage = "";
   let token = "";
   const termIds = () => terms.map((term) => term.termId).sort();
@@ -201,6 +209,13 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.goto("/author/new");
     await page.getByLabel("Categoria").selectOption({ label: category });
     await page.getByLabel("Título", { exact: true }).fill(title);
+    for (const label of ["Tipo de teste", "Risco"]) {
+      await expect(page.getByLabel(label)).toHaveValue("");
+      await expect(page.getByLabel(label).getByRole("option").first()).toHaveText("Não informado");
+    }
+    for (const label of ["Prioridade", "Risco"]) {
+      await expect(page.getByLabel(label)).toHaveAccessibleDescription(/Prioridade é a ordem de execução; risco é o impacto/);
+    }
     await page.getByLabel("Ação 1").fill("Errar a senha cinco vezes");
     await page.getByLabel("Resultado esperado 1").fill("O acesso fica bloqueado por cinco minutos");
     await page.getByRole("group", { name: "Tags" }).getByLabel(tag).check();
@@ -217,18 +232,28 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     const draftUrl = versionUrl(page);
     token = (await call(request, "POST", "/identity/sessions", undefined, { email: author, password })).body.accessToken;
 
-    // Os três começam vazios; esvaziar um campo preenchido também precisa chegar à API.
+    // Todos começam vazios; esvaziar um campo preenchido também precisa chegar à API.
     const optionalContent = async () => {
       const { summary, changeSummary, details } = (await call(request, "GET", draftUrl, token)).body.content;
-      return [summary, changeSummary, details.preconditions];
+      return [summary, changeSummary, details.preconditions, details.objective, details.testType, details.risk];
     };
-    expect(await optionalContent()).toEqual([null, null, []]);
-    for (const [value, expected] of [["Texto", ["Texto", "Texto", ["Texto"]]], ["", [null, null, []]]] as const) {
-      for (const name of [/^Resumo$/, /^Resumo da alteração/, /^Pré-condições/]) await page.getByRole("textbox", { name }).fill(value);
+    expect(await optionalContent()).toEqual([null, null, [], null, null, null]);
+    for (const [value, expected] of [
+      ["Texto", ["Texto", "Texto", ["Texto"], "Texto", "Security", "High"]],
+      ["", [null, null, [], null, null, null]],
+    ] as const) {
+      for (const name of [/^Resumo$/, /^Resumo da alteração/, /^Pré-condições/, /^Objetivo/]) await page.getByRole("textbox", { name }).fill(value);
+      await page.getByLabel("Tipo de teste").selectOption(value && "Segurança");
+      await page.getByLabel("Risco").selectOption(value && "Alto");
       await page.getByRole("button", { name: "Salvar rascunho" }).click();
       await expect(async () => expect(await optionalContent()).toEqual(expected)).toPass({ timeout: 10_000 });
       await expect(page.getByRole("button", { name: "Salvar rascunho" })).toBeEnabled();
     }
+
+    // As gravações seguintes, de outros campos, não podem alterá-los.
+    await page.getByLabel(/^Objetivo/).fill(objective);
+    await page.getByLabel("Tipo de teste").selectOption("Segurança");
+    await page.getByLabel("Risco").selectOption("Alto");
 
     // Duas gravações seguidas confirmam que o ETag novo chega ao formulário.
     for (const summary of ["Primeira revisão", "Segunda revisão"]) {
@@ -250,6 +275,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
 
     const saved = (await call(request, "GET", draftUrl, token)).body.content;
     expect(saved.summary).toBe("Segunda revisão");
+    expect(saved.details).toMatchObject({ objective, testType: "Security", risk: "High" });
     expect([...saved.termIds].sort()).toEqual(termIds());
 
     await page.getByRole("button", { name: "Enviar para revisão" }).click();
@@ -260,6 +286,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await signIn(page, reviewer);
     await page.goto("/review");
     await page.getByRole("link", { name: title }).click();
+    await expectDetails(page);
     await expect(page.getByRole("region", { name: "Tags" }).getByRole("listitem")).toHaveText([tag]);
     await expect(page.getByRole("region", { name: "Tecnologias" }).getByRole("listitem")).toHaveText([technology]);
     await expect(page.getByRole("region", { name: "Fornecedores" }).getByRole("listitem")).toHaveText([vendor]);
@@ -285,6 +312,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await expect(page.getByLabel("URL da fonte 1")).toHaveCount(0);
     const { versionNumber, content } = (await call(request, "GET", versionUrl(page), token)).body;
     expect(versionNumber).toBe(2);
+    expect(content.details).toMatchObject({ objective, testType: "Security", risk: "High" });
     expect([...content.termIds].sort()).toEqual(termIds());
   });
 
@@ -304,6 +332,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByRole("button", { name: "Buscar" }).click();
     await page.getByRole("link", { name: title }).click();
     await expect(page.getByText("O acesso fica bloqueado por cinco minutos")).toBeVisible();
+    await expectDetails(page);
     await expect(page.getByRole("region", { name: "Tags" }).getByRole("listitem")).toHaveText([tag]);
     await expect(page.getByRole("region", { name: "Tecnologias" }).getByRole("listitem")).toHaveText([technology]);
     await expect(page.getByRole("region", { name: "Fornecedores" }).getByRole("listitem")).toHaveText([vendor]);
@@ -342,7 +371,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
       changeSummary: null,
       origin: "Original",
       aiAssisted: false,
-      details: { kind: "test-case", priority: "P2", preconditions: [], steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
+      details: { kind: "test-case", objective: null, testType: null, risk: null, priority: "P2", preconditions: [], steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
       sources: [],
       termIds: [technology.termId],
     },
@@ -537,7 +566,7 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
         changeSummary: null,
         origin: "Original",
         aiAssisted: false,
-        details: { kind: "test-case", priority: "P2", preconditions: [], steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
+        details: { kind: "test-case", objective: null, testType: null, risk: null, priority: "P2", preconditions: [], steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
         sources: [],
         termIds,
       },
@@ -646,6 +675,9 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
     const links = tab.getByRole("main").getByRole("heading", { level: 2 }).getByRole("link");
     await tab.goto(`/?q=especial+${run}`);
     await links.click();
+    await expect(tab.getByRole("region", { name: "Objetivo" })).toContainText("Não informado");
+    await expect(tab.getByText("Tipo de teste: Não informado")).toBeVisible();
+    await expect(tab.getByText("Risco: Não informado")).toBeVisible();
     await tab.getByRole("link", { name: rare.name }).click();
     await expect(links).toHaveCount(2);
     await openFilters(tab);

@@ -142,6 +142,10 @@ function content(data: FormData) {
     aiAssisted: data.get("aiAssisted") === "on",
     details: {
       kind: "test-case",
+      // O formulário envia quebra de linha como CRLF, o que mudaria o texto e contaria duas vezes no limite.
+      objective: text(data, "objective").replaceAll("\r\n", "\n") || null,
+      testType: text(data, "testType") || null,
+      risk: text(data, "risk") || null,
       priority: text(data, "priority"),
       preconditions: text(data, "preconditions")
         .split("\n")
