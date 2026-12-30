@@ -785,6 +785,18 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await ReadTermAsync(await PostTermAsync(admin.Client, type, $"t-{Guid.NewGuid():N}")
             .EnsureStatusAsync(HttpStatusCode.Created));
 
+    private static async Task<List<string>> CreateTermsOfEveryTypeAsync(TestUser admin, int count)
+    {
+        string[] types = ["Tag", "Technology", "Vendor"];
+        var ids = new List<string>();
+        for (var i = 0; i < count; i++)
+        {
+            ids.Add((await CreateTermAsync(admin, types[i % types.Length])).Id);
+        }
+
+        return ids;
+    }
+
     private static Task<HttpResponseMessage> EditTermAsync(
         HttpClient client, TermState term, string? ifMatch, string? name = null, string? slug = null, bool isActive = true) =>
         SendAsync(
@@ -816,6 +828,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var anonymous = factory.CreateClient();
         var tag = await CreateTermAsync(admin);
         var technology = await CreateTermAsync(admin, "Technology");
+        var vendor = await CreateTermAsync(admin, "Vendor");
         var archived = await CreateTermAsync(admin);
         archived = await ReadTermAsync(await EditTermAsync(admin.Client, archived, archived.ETag, isActive: false)
             .EnsureStatusAsync(HttpStatusCode.OK));
@@ -825,13 +838,17 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var all = await ListTermsAsync(anonymous);
         Assert.Contains(tag.Id, Ids(all));
         Assert.Contains(technology.Id, Ids(all));
+        Assert.Contains(vendor.Id, Ids(all));
         Assert.DoesNotContain(archived.Id, Ids(all));
         Assert.All(all, term => Assert.Equal(
             ["name", "slug", "termId", "type"], term.EnumerateObject().Select(field => field.Name).Order()));
 
-        var tags = await ListTermsAsync(anonymous, "&type=Tag");
-        Assert.Contains(tag.Id, Ids(tags));
-        Assert.All(tags, term => Assert.Equal("Tag", term.GetProperty("type").GetString()));
+        foreach (var expected in new[] { tag, technology, vendor })
+        {
+            var sameType = await ListTermsAsync(anonymous, $"&type={expected.Type}");
+            Assert.Contains(expected.Id, Ids(sameType));
+            Assert.All(sameType, term => Assert.Equal(expected.Type, term.GetProperty("type").GetString()));
+        }
 
         var managed = (await ListTermsAsync(admin.Client, "&type=Tag&includeArchived=true")).Select(ReadTerm).ToList();
         Assert.Contains(tag, managed);
@@ -851,6 +868,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         {
             await client.GetAsync($"{Terms}?includeArchived=true").EnsureStatusAsync(expected);
             await PostTermAsync(client, "Tag", $"t-{Guid.NewGuid():N}").EnsureStatusAsync(expected);
+            await PostTermAsync(client, "Vendor", $"t-{Guid.NewGuid():N}").EnsureStatusAsync(expected);
             await EditTermAsync(client, term, term.ETag, "Alterado").EnsureStatusAsync(expected);
         }
 
@@ -872,7 +890,12 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var other = await CreateTermAsync(admin);
 
         await PostTermAsync(admin.Client, "Tag", tag.Slug).EnsureStatusAsync(HttpStatusCode.Conflict);
-        await PostTermAsync(admin.Client, "Technology", tag.Slug).EnsureStatusAsync(HttpStatusCode.Created);
+        foreach (var type in new[] { "Technology", "Vendor" })
+        {
+            await PostTermAsync(admin.Client, type, tag.Slug).EnsureStatusAsync(HttpStatusCode.Created);
+            await PostTermAsync(admin.Client, type, tag.Slug).EnsureStatusAsync(HttpStatusCode.Conflict);
+        }
+
         await EditTermAsync(admin.Client, other, other.ETag, slug: tag.Slug).EnsureStatusAsync(HttpStatusCode.Conflict);
         Assert.Equal(other, await FindTermAsync(admin, other.Id));
 
@@ -1063,12 +1086,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     public async Task Terms_refuse_missing_repeated_unknown_and_excessive_values()
     {
         var team = await CreateTeamAsync();
-        var ids = new List<string>();
-        for (var i = 0; i < 21; i++)
-        {
-            ids.Add((await CreateTermAsync(team.Admin)).Id);
-        }
-
+        var ids = await CreateTermsOfEveryTypeAsync(team.Admin, 21);
         var published = (await PublishAsync(team)).Draft;
         var draft = await CreateDraftWithAsync(team, ids[0]);
         var absent = JsonSerializer.SerializeToNode(ContentWith())!;
@@ -1273,7 +1291,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     public async Task Term_filter_refuses_invalid_repeated_and_excessive_values()
     {
         var anonymous = factory.CreateClient();
-        var ids = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid().ToString()).ToList();
+        var ids = await CreateTermsOfEveryTypeAsync(await CreateEditorialAdminAsync(), 6);
         string[][] refused =
         [
             [""], ["%20"], ["abc"], ["%00"], [ids[0], ""], ["", ids[0]], [ids[0], "abc"], [$"{ids[0]},{ids[1]}"],

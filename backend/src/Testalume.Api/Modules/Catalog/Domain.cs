@@ -12,7 +12,7 @@ public enum AppealTarget { Rejection, Archival }
 
 public enum AppealStatus { Pending, Accepted, Denied }
 
-public enum TermType { Tag, Technology }
+public enum TermType { Tag, Technology, Vendor }
 
 public sealed class Category
 {
@@ -25,7 +25,7 @@ public sealed class Category
     public Guid Revision { get; set; } = Guid.NewGuid();
 }
 
-/// <summary>Tag ou tecnologia do vocabulário comum a todos os módulos.</summary>
+/// <summary>Tag, tecnologia ou fornecedor do vocabulário comum a todos os módulos.</summary>
 public sealed class TaxonomyTerm
 {
     public Guid Id { get; init; } = Guid.NewGuid();
