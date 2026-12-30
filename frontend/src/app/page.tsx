@@ -1,27 +1,86 @@
 import Link from "next/link";
-import { load, type Schemas } from "@/lib/api";
+import { TermPicker } from "@/components/term-picker";
+import { isId, load, loadActiveTerms, type Schemas } from "@/lib/api";
+import { MAX_FILTER_TERMS } from "@/lib/term-types";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.slice(0, 100) : "";
   const page = Math.max(1, Number(params.page) || 1);
+  const requested = [params.termId ?? []].flat();
+  const termIds = [...new Set(requested.filter(isId).map((termId) => termId.toLowerCase()))];
+  const tooMany = termIds.length > MAX_FILTER_TERMS;
+
   const query = new URLSearchParams({ page: String(page), ...(q && { q }) });
-  const { data } = await load<Schemas["ResourcePage"]>(`/api/v1/resources?${query}`, { anonymous: true });
+  for (const termId of termIds) query.append("termId", termId);
+  const [activeTerms, data] = await Promise.all([
+    loadActiveTerms(),
+    tooMany ? null : load<Schemas["ResourcePage"]>(`/api/v1/resources?${query}`, { anonymous: true }).then((result) => result.data),
+  ]);
+
+  // A lista pública não traz termos arquivados: eles continuam filtrando, mas sem nome.
+  const known = activeTerms.filter((term) => termIds.includes(term.termId));
+  const unnamed = termIds.filter((termId) => !known.some((term) => term.termId === termId));
+  const filters = [...known, ...unnamed.map((termId) => ({ termId, name: "Termo arquivado ou desconhecido" }))];
+  const href = (selected: string[], number?: number) => ({
+    pathname: "/",
+    query: { ...(q && { q }), termId: selected, ...(number && { page: number }) },
+  });
 
   return (
     <>
       <h1>Biblioteca de casos de teste</h1>
       {params.forbidden && <p role="alert" className="alert">Você não tem acesso a essa página.</p>}
       {params.removed && <p role="status" className="notice">Recurso retirado de circulação.</p>}
-      <form role="search" className="row">
-        <label>
-          Pesquisar
-          <input type="search" name="q" defaultValue={q} maxLength={100} />
-        </label>
-        <button type="submit" className="button">Buscar</button>
+      {/* A chave refaz os campos quando a navegação muda a URL sem recarregar a página. */}
+      <form key={query.toString()} role="search" className="stack">
+        <div className="row">
+          <label>
+            Pesquisar
+            <input type="search" name="q" defaultValue={q} maxLength={100} />
+          </label>
+          <button type="submit" className="button">Buscar</button>
+        </div>
+        {activeTerms.length > 0 && (
+          <details>
+            <summary className="cursor-pointer">Filtrar por tags e tecnologias</summary>
+            <TermPicker
+              active={activeTerms}
+              used={known}
+              hint={`Escolha até ${MAX_FILTER_TERMS} termos, somando tags e tecnologias, e use Buscar. O caso precisa ter todos.`}
+            />
+          </details>
+        )}
+        {unnamed.map((termId) => <input key={termId} type="hidden" name="termId" value={termId} />)}
       </form>
-      {data.items.length === 0 ? (
-        <p className="muted">Nenhum caso publicado encontrado.</p>
+      {filters.length > 0 && (
+        <section aria-labelledby="filtros">
+          <h2 id="filtros">Filtros ativos</h2>
+          <ul>
+            {filters.map(({ termId, name }) => (
+              <li key={termId}>
+                {name}{" "}
+                <Link href={href(termIds.filter((other) => other !== termId))} aria-label={`Remover o filtro ${name}`}>Remover</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!requested.every(isId) && (
+        <p role="alert" className="alert">O endereço tem um filtro inválido, que foi ignorado.</p>
+      )}
+      {!data ? (
+        <p role="alert" className="alert">
+          O filtro aceita até {MAX_FILTER_TERMS} termos e há {termIds.length}. Remova alguns para ver os casos.
+        </p>
+      ) : data.items.length === 0 ? (
+        q || termIds.length > 0 ? (
+          <p className="muted">
+            Nenhum caso publicado atende à busca e aos filtros. <Link href="/">Limpar busca e filtros</Link>
+          </p>
+        ) : (
+          <p className="muted">Nenhum caso publicado encontrado.</p>
+        )
       ) : (
         <ul className="stack !list-none !pl-0">
           {data.items.map((item) => (
@@ -34,8 +93,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         </ul>
       )}
       <nav aria-label="Paginação" className="flex gap-4">
-        {page > 1 && <Link href={{ query: { q, page: page - 1 } }}>Anterior</Link>}
-        {data.hasNext && <Link href={{ query: { q, page: page + 1 } }}>Próxima</Link>}
+        {data && page > 1 && <Link href={href(termIds, page - 1)}>Anterior</Link>}
+        {data?.hasNext && <Link href={href(termIds, page + 1)}>Próxima</Link>}
       </nav>
     </>
   );

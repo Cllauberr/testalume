@@ -2,21 +2,24 @@
 
 import { useState } from "react";
 import type { components } from "@/lib/api-types";
-import { MAX_TERMS, TERM_TYPES } from "@/lib/term-types";
+import { TERM_TYPES } from "@/lib/term-types";
 
 type Term = components["schemas"]["TermSummary"];
 
 const VISIBLE = 20;
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** `active` são os termos que podem ser escolhidos; `used`, os da versão, que podem incluir arquivados. */
-export function TermPicker({ active, used }: { active: Term[]; used: Term[] }) {
+/**
+ * `active` são os termos que podem ser escolhidos; `used`, os já escolhidos, que podem incluir arquivados.
+ * `sendNames` envia também o nome de cada escolhido, em `termName`, na ordem de `termId`.
+ */
+export function TermPicker({ active, used, hint, sendNames = false }: { active: Term[]; used: Term[]; hint: string; sendNames?: boolean }) {
   const activeIds = new Set(active.map((term) => term.termId));
   const archived = used.filter((term) => !activeIds.has(term.termId));
 
   return (
     <div className="stack">
-      <p className="muted">Escolha até {MAX_TERMS} termos, somando tags e tecnologias.</p>
+      <p className="muted">{hint}</p>
       {TERM_TYPES.map(({ type, plural }) => (
         <TermGroup
           key={type}
@@ -24,13 +27,26 @@ export function TermPicker({ active, used }: { active: Term[]; used: Term[] }) {
           active={active.filter((term) => term.type === type)}
           archived={archived.filter((term) => term.type === type)}
           used={used}
+          sendNames={sendNames}
         />
       ))}
     </div>
   );
 }
 
-function TermGroup({ legend, active, archived, used }: { legend: string; active: Term[]; archived: Term[]; used: Term[] }) {
+function TermGroup({
+  legend,
+  active,
+  archived,
+  used,
+  sendNames,
+}: {
+  legend: string;
+  active: Term[];
+  archived: Term[];
+  used: Term[];
+  sendNames: boolean;
+}) {
   const [filter, setFilter] = useState("");
   // Um termo já marcado alguma vez fica na tela, mesmo fora do filtro: fora dela, não seria enviado.
   const [choices, setChoices] = useState(() => new Map(used.map((term) => [term.termId, true])));
@@ -75,8 +91,7 @@ function TermGroup({ legend, active, archived, used }: { legend: string; active:
               onChange={(event) => setChoices(new Map(choices).set(term.termId, event.target.checked))}
             />
             {term.label}
-            {/* O nome vai junto porque, se o termo for arquivado, a API não o informa mais. */}
-            {choices.get(term.termId) && <input type="hidden" name="termName" value={term.name} />}
+            {sendNames && choices.get(term.termId) && <input type="hidden" name="termName" value={term.name} />}
           </label>
         ))}
       </div>

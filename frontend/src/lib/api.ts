@@ -53,17 +53,17 @@ export async function load<T>(path: string, options: Options = {}): Promise<{ da
  * Lê todas as páginas de uma listagem; `path` já traz algum filtro na consulta.
  * Um item novo durante a leitura empurra outro para a página seguinte: `key` evita que ele se repita.
  */
-export async function loadAll<T>(path: string, key: keyof T): Promise<T[]> {
+export async function loadAll<T>(path: string, key: keyof T, options: Options = {}): Promise<T[]> {
   const items = new Map<T[keyof T], T>();
   for (let page = 1; ; page++) {
-    const { data } = await load<{ items: T[]; hasNext: boolean }>(`${path}&page=${page}&pageSize=100`);
+    const { data } = await load<{ items: T[]; hasNext: boolean }>(`${path}&page=${page}&pageSize=100`, options);
     for (const item of data.items) items.set(item[key], item);
     if (!data.hasNext) return [...items.values()];
   }
 }
 
 export function loadActiveTerms(): Promise<Schemas["TermSummary"][]> {
-  return loadAll("/api/v1/terms?includeArchived=false", "termId");
+  return loadAll("/api/v1/terms?includeArchived=false", "termId", { anonymous: true });
 }
 
 export const getMe = cache(async (): Promise<Me | null> => {
@@ -78,9 +78,13 @@ export function hasRole(me: Me | null, ...roles: Me["roles"][number]["role"][]):
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function isId(value: string): boolean {
+  return GUID.test(value);
+}
+
 /** Só identificadores bem formados entram em URLs da API. */
 export function id(value: unknown): string {
-  if (typeof value !== "string" || !GUID.test(value)) notFound();
+  if (typeof value !== "string" || !isId(value)) notFound();
   return value;
 }
 

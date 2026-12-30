@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { components } from "@/lib/api-types";
+import { MAX_TERMS } from "@/lib/term-types";
 import { TermPicker } from "./term-picker";
 
 type Content = components["schemas"]["VersionContent"];
@@ -69,7 +70,13 @@ export function ContentFields({
         <textarea name="preconditions" defaultValue={content?.details.preconditions?.join("\n")} />
       </label>
 
-      <TermPicker active={activeTerms} used={usedTerms} />
+      {/* Os nomes vão junto porque a API não informa o de um termo arquivado depois que a tela abriu. */}
+      <TermPicker
+        active={activeTerms}
+        used={usedTerms}
+        hint={`Escolha até ${MAX_TERMS} termos, somando tags e tecnologias.`}
+        sendNames
+      />
 
       <fieldset className="stack">
         <legend>Passos</legend>
