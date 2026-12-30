@@ -188,3 +188,29 @@ public sealed class CategoriesController(CategoryService categories) : Controlle
         [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken) =>
         await categories.UpdateAsync(moduleKey, categoryId, request, ifMatch, User.Actor(), cancellationToken);
 }
+
+[ApiController]
+[Authorize(AuthenticationSchemes = IdentityModule.AuthenticationScheme)]
+[Route("api/v1/terms")]
+public sealed class TermsController(TermService terms) : ControllerBase
+{
+    [HttpGet]
+    [AllowAnonymous]
+    [ProducesResponseType<PageResponse<ITermItem>>(StatusCodes.Status200OK)]
+    public async Task<PageResponse<object>> List([FromQuery] TermQuery query, CancellationToken cancellationToken) =>
+        await terms.ListAsync(query, User.Identity?.IsAuthenticated == true ? User.Actor() : null, cancellationToken);
+
+    [HttpPost]
+    [ProducesResponseType<TermAdminResponse>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Create(CreateTermRequest request, CancellationToken cancellationToken)
+    {
+        var term = await terms.CreateAsync(request, User.Actor(), cancellationToken);
+        return Created($"/api/v1/terms/{term.TermId}", term);
+    }
+
+    [HttpPut("{termId:guid}")]
+    public async Task<TermAdminResponse> Update(
+        Guid termId, UpdateTermRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken) =>
+        await terms.UpdateAsync(termId, request, ifMatch, User.Actor(), cancellationToken);
+}

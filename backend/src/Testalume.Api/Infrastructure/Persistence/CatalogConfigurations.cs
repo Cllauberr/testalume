@@ -22,6 +22,18 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
     }
 }
 
+internal sealed class TaxonomyTermConfiguration : IEntityTypeConfiguration<TaxonomyTerm>
+{
+    public void Configure(EntityTypeBuilder<TaxonomyTerm> builder)
+    {
+        builder.Property(t => t.Type).HasConversion<string>();
+        builder.Property(t => t.Name).HasMaxLength(100);
+        builder.Property(t => t.Slug).HasMaxLength(100);
+        builder.Property(t => t.Revision).IsConcurrencyToken();
+        builder.HasIndex(t => new { t.Type, t.Slug }).IsUnique();
+    }
+}
+
 internal sealed class CatalogResourceConfiguration : IEntityTypeConfiguration<CatalogResource>
 {
     public void Configure(EntityTypeBuilder<CatalogResource> builder)

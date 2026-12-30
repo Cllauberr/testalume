@@ -18,6 +18,7 @@ namespace Testalume.Infrastructure.Persistence
         public DbSet<ScopedPermissionAssignment> ScopedPermissionAssignments => Set<ScopedPermissionAssignment>();
         public DbSet<AdministrativeAuditEvent> AdministrativeAuditEvents => Set<AdministrativeAuditEvent>();
         public DbSet<Category> Categories => Set<Category>();
+        public DbSet<TaxonomyTerm> TaxonomyTerms => Set<TaxonomyTerm>();
         public DbSet<CatalogResource> Resources => Set<CatalogResource>();
         public DbSet<ResourceVersion> ResourceVersions => Set<ResourceVersion>();
         public DbSet<VersionContributor> VersionContributors => Set<VersionContributor>();

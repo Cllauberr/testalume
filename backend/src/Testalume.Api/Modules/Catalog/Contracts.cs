@@ -108,6 +108,37 @@ public sealed record CategoryAdminResponse(
     Guid CategoryId, string Name, string Slug, Guid? ParentCategoryId, bool IsPublishable, string Etag)
     : CategoryResponse(CategoryId, Name, Slug, ParentCategoryId);
 
+/// <summary>Termo novo. O tipo não muda depois de criado.</summary>
+public sealed record CreateTermRequest
+{
+    public required TermType Type { get; init; }
+
+    [Required, MaxLength(100)]
+    public required string Name { get; init; }
+
+    [Required, MaxLength(100), RegularExpression("^[a-z0-9]+(-[a-z0-9]+)*$")]
+    public required string Slug { get; init; }
+}
+
+public sealed record UpdateTermRequest
+{
+    [Required, MaxLength(100)]
+    public required string Name { get; init; }
+
+    [Required, MaxLength(100), RegularExpression("^[a-z0-9]+(-[a-z0-9]+)*$")]
+    public required string Slug { get; init; }
+
+    public required bool IsActive { get; init; }
+}
+
+/// <summary>Item da lista de termos; <c>isActive</c> e <c>etag</c> só vêm com <c>includeArchived</c>.</summary>
+public interface ITermItem;
+
+public record TermResponse(Guid TermId, TermType Type, string Name, string Slug) : ITermItem;
+
+public sealed record TermAdminResponse(Guid TermId, TermType Type, string Name, string Slug, bool IsActive, string Etag)
+    : TermResponse(TermId, Type, Name, Slug);
+
 public sealed record PublicVersionResponse(
     int Number,
     string Title,
@@ -258,4 +289,12 @@ public sealed class QueueQuery : PageQuery
 public sealed class CategoryQuery : PageQuery
 {
     public bool IncludeUnpublished { get; init; }
+}
+
+public sealed class TermQuery : PageQuery
+{
+    [EnumDataType(typeof(TermType))]
+    public TermType? Type { get; init; }
+
+    public bool IncludeArchived { get; init; }
 }

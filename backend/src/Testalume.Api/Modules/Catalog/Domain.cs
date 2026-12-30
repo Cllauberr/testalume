@@ -12,6 +12,8 @@ public enum AppealTarget { Rejection, Archival }
 
 public enum AppealStatus { Pending, Accepted, Denied }
 
+public enum TermType { Tag, Technology }
+
 public sealed class Category
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -20,6 +22,17 @@ public sealed class Category
     public required string Slug { get; set; }
     public Guid? ParentCategoryId { get; set; }
     public bool IsPublishable { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
+}
+
+/// <summary>Tag ou tecnologia do vocabulário comum a todos os módulos.</summary>
+public sealed class TaxonomyTerm
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required TermType Type { get; init; }
+    public required string Name { get; set; }
+    public required string Slug { get; set; }
+    public bool IsActive { get; set; } = true;
     public Guid Revision { get; set; } = Guid.NewGuid();
 }
 

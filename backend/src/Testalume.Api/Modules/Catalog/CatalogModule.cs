@@ -8,6 +8,7 @@ public static class CatalogModule
     public static IServiceCollection AddCatalogModule(this IServiceCollection services)
     {
         services.AddScoped<CategoryService>();
+        services.AddScoped<TermService>();
         services.AddScoped<AuthoringService>();
         services.AddScoped<ReviewService>();
         services.AddScoped<AppealService>();
