@@ -9,9 +9,22 @@ namespace Testalume.UnitTests;
 /// </summary>
 public sealed class ArchitectureTests
 {
-    private const string Modules = "Testalume.Modules.";
-    private static readonly string[] Accounts = ["Identity", "Authorization"];
-    private static readonly string[] Core = [.. Accounts, "Catalog"];
+    private const string Root = "(raiz de Modules)";
+    private static readonly string[] Base = [Root, "Identity", "Authorization"];
+    private static readonly string[] Core = [.. Base, "Catalog"];
+
+    [Fact]
+    public void Every_type_is_in_a_known_namespace()
+    {
+        using var assembly = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
+
+        // Program monta a aplicação e pode usar tudo; só o compilador cria nomes com "<".
+        var unknown = assembly.MainModule.Types
+            .Where(t => t.FullName != nameof(Program) && !t.Name.StartsWith('<') && Area(t.Namespace) is null)
+            .Select(t => t.FullName)
+            .ToList();
+        Assert.True(unknown.Count == 0, $"Tipos fora dos namespaces conhecidos: {string.Join(", ", unknown)}");
+    }
 
     [Fact]
     public void Modules_depend_only_on_what_is_allowed()
@@ -20,6 +33,7 @@ public sealed class ArchitectureTests
 
         // Sem isto, um namespace renomeado faria o teste passar sem conferir nada.
         Assert.Contains(("Identity", "Authorization"), dependencies.Keys);
+        Assert.Contains(("Authorization", Root), dependencies.Keys);
         Assert.Contains(("Catalog", "Identity"), dependencies.Keys);
         Assert.Contains(("TestCases", "Catalog"), dependencies.Keys);
         Assert.Contains(("Infrastructure", "Catalog"), dependencies.Keys);
@@ -31,13 +45,16 @@ public sealed class ArchitectureTests
         Assert.True(violations.Count == 0, string.Join('\n', violations));
     }
 
-    // Fora Identity e Authorization, todos usam só o núcleo: nem ele nem um módulo de conteúdo conhece outro módulo.
-    private static string[] Allowed(string from) => Accounts.Contains(from) ? Accounts : Core;
+    // Fora da base, todos usam só o núcleo: nem ele nem um módulo de conteúdo conhece outro módulo.
+    private static string[] Allowed(string from) => Base.Contains(from) ? Base : Core;
 
-    private static string? Area(string typeNamespace) =>
-        typeNamespace.StartsWith(Modules, StringComparison.Ordinal) ? typeNamespace[Modules.Length..].Split('.')[0]
-        : typeNamespace.StartsWith("Testalume.Infrastructure", StringComparison.Ordinal) ? "Infrastructure"
-        : null;
+    private static string? Area(string typeNamespace) => typeNamespace.Split('.') switch
+    {
+        ["Testalume", "Modules"] => Root,
+        ["Testalume", "Modules", var module, ..] => module,
+        ["Testalume", "Infrastructure" or "Migrations", ..] => "Infrastructure",
+        _ => null
+    };
 
     private static Dictionary<(string From, string To), HashSet<string>> Dependencies()
     {

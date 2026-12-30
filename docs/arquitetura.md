@@ -47,11 +47,11 @@ A API compila em um projeto, `Testalume.Api.csproj`, reunido aos testes em `back
 
 Dependências permitidas, conferidas por `ArchitectureTests` no código compilado, inclusive dentro dos métodos:
 
-- `Identity` e `Authorization` usam só um ao outro.
-- `Catalog` e `Infrastructure` usam os dois acima e o próprio `Catalog`, nunca um módulo de conteúdo.
+- `Identity`, `Authorization` e os tipos direto na raiz de `Modules` usam só uns aos outros.
+- `Catalog` e `Infrastructure` (com `Migrations`) usam os três acima e o próprio `Catalog`, nunca um módulo de conteúdo.
 - Um módulo de conteúdo usa o núcleo, nunca outro módulo de conteúdo.
 
-O teste não enxerga constantes (`const`) de outro módulo, porque o compilador copia o valor.
+Um tipo fora de `Modules`, `Infrastructure` e `Migrations` faz o teste falhar; a exceção é `Program`. O teste não enxerga constantes (`const`) de outro módulo, porque o compilador copia o valor.
 
 ## Como criar um módulo de conteúdo
 
