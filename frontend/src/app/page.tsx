@@ -76,7 +76,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       {!data ? (
         <p role="alert" className="alert">
           O filtro aceita até {MAX_FILTER_TERMS} termos e há {termIds.length}.{" "}
-          {filters.length > 0 ? "Remova alguns para ver os casos." : <Link href="/">Limpar busca e filtros</Link>}
+          {filters.length > 0 ? (
+            "Remova alguns para ver os casos."
+          ) : (
+            <><Link href="/">Limpar busca e filtros</Link>. Usar Buscar também descarta esses filtros.</>
+          )}
         </p>
       ) : data.items.length === 0 ? (
         q || termIds.length > 0 ? (

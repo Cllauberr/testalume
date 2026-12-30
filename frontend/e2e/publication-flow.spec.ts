@@ -401,6 +401,9 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
     await archive(request, token, other);
     await page.getByRole("button", { name: "Criar rascunho" }).click();
     await expect(alert).toContainText(`Estes termos foram arquivados: ${other.name}.`);
+    await page.locator(`input[name="termName:${other.termId}"]`).evaluate((input) => input.remove());
+    await page.getByRole("button", { name: "Criar rascunho" }).click();
+    await expect(alert).toContainText("Estes termos foram arquivados: termo sem nome.");
     await page.goto(`/author/${resourceId}/1`);
   });
 
@@ -601,7 +604,13 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
 
     await page.goto(address(11));
     await expect(page.getByText("O filtro aceita até 5 termos e há 11.")).toBeVisible();
+    await expect(page.getByText("Usar Buscar também descarta esses filtros.")).toBeVisible();
     await expect(filters).toHaveCount(0);
+    await search.click();
+    await expect(results).toHaveText([`Especial ${run}`]);
+    expect(query().getAll("termId")).toEqual([]);
+
+    await page.goto(address(11));
     await page.getByRole("link", { name: "Limpar busca e filtros" }).click();
     await expect(results).toHaveCount(20);
 

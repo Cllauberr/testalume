@@ -185,7 +185,7 @@ async function contentFailure(
   const allowed = new Set([...(await loadActiveTerms()), ...kept].map((term) => term.termId));
   const archived = data.getAll("termId").map(String).filter((termId) => !allowed.has(termId));
   if (archived.length === 0) return failure(result);
-  const names = archived.map((termId) => text(data, `termName:${termId}`)).join(", ");
+  const names = archived.map((termId) => text(data, `termName:${termId}`) || "termo sem nome").join(", ");
   return {
     error: `Estes termos foram arquivados: ${names}. Só continua valendo o que alguma versão deste caso já usa; desmarque os outros e salve de novo.`,
   };
