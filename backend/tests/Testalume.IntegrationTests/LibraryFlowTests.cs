@@ -1770,15 +1770,98 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         Assert.Empty((await SearchAsync($"{filters}&categoryId={Guid.NewGuid()}")).Ids);
     }
 
+    private static async Task<TermState> CreateNamedTermAsync(TestUser admin, string name, string type = "Tag") =>
+        await ReadTermAsync(await admin.Client.PostAsJsonAsync(Terms, new { type, name, slug = $"t-{Guid.NewGuid():N}" })
+            .EnsureStatusAsync(HttpStatusCode.Created));
+
+    private static JsonNode WithTerms(string title, params string[] termIds)
+    {
+        var content = FullContent();
+        content["title"] = title;
+        content["termIds"] = JsonSerializer.SerializeToNode(termIds);
+        return content;
+    }
+
+    [Theory]
+    [InlineData("Tag")]
+    [InlineData("Technology")]
+    [InlineData("Vendor")]
+    public async Task Search_finds_each_word_in_the_content_or_in_the_name_of_a_term(string type)
+    {
+        var team = await CreateTeamAsync();
+        var first = await CreateNamedTermAsync(team.Admin, @"Conexão C#_100% \o/ açaí", type);
+        var second = await CreateNamedTermAsync(team.Admin, "Mensageria");
+        var both = await PublishContentAsync(team, WithTerms("Cobrança por conexao", first.Id, second.Id));
+        var onlyFirst = await PublishContentAsync(team, WithTerms("Cobrança", first.Id));
+        await PublishContentAsync(team, WithTerms("Cobrança"));
+
+        async Task AssertFoundAsync(string text, params string[] expected)
+        {
+            var filter = $"categoryId={team.CategoryId}&q={Uri.EscapeDataString(text)}";
+            var (ids, _) = await SearchAsync(filter);
+            Assert.True(expected.Order().SequenceEqual(ids), $"{text}: {ids.Count}");
+            // Página do tamanho exato do resultado: item repetido ou oculto apareceria em hasNext.
+            Assert.False((await SearchAsync($"{filter}&pageSize={Math.Max(1, expected.Length)}")).HasNext, text);
+        }
+
+        foreach (var text in new[] { "CONEXAO", "conexão", "cobranca acai", "nex obran", "c#_1", "100%", @"\o/", "açai conexao cobrança" })
+        {
+            await AssertFoundAsync(text, both, onlyFirst);
+        }
+
+        await AssertFoundAsync("mensageria", both);
+        await AssertFoundAsync("mensageria acai cobranca", both);
+        // Nem palavra ausente, nem curinga, nem nomes de termos emendados.
+        foreach (var text in new[] { "mensageria ausente", "acai_", "c#%100", "acaimensageria", "mensageriaconexao" })
+        {
+            await AssertFoundAsync(text);
+        }
+
+        Assert.True((await SearchAsync($"categoryId={team.CategoryId}&q=acai&pageSize=1")).HasNext);
+        Assert.Equal([both], (await SearchAsync($"categoryId={team.CategoryId}&q=acai&termId={second.Id}")).Ids);
+    }
+
     [Fact]
-    public async Task Search_sees_only_the_current_published_version()
+    public async Task Search_follows_the_current_name_of_the_term_even_when_archived()
+    {
+        var team = await CreateTeamAsync();
+        var (old, current, refused) = ($"w{Guid.NewGuid():N}", $"w{Guid.NewGuid():N}", $"w{Guid.NewGuid():N}");
+        var term = await CreateNamedTermAsync(team.Admin, old);
+        var other = await CreateNamedTermAsync(team.Admin, "Outro");
+        var resourceId = await PublishContentAsync(team, WithTerms("Caso", term.Id));
+        Assert.Equal([resourceId], (await SearchAsync($"q={old}")).Ids);
+
+        var renamed = await RenameTermAsync(team.Admin, term, $" {current.ToUpperInvariant()} ");
+        await EditTermAsync(team.Admin.Client, term, term.ETag, refused).EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        await EditTermAsync(team.Admin.Client, renamed, renamed.ETag, refused, other.Slug).EnsureStatusAsync(HttpStatusCode.Conflict);
+
+        Assert.Equal([resourceId], (await SearchAsync($"q={current}")).Ids);
+        Assert.Empty((await SearchAsync($"q={old}")).Ids);
+        Assert.Empty((await SearchAsync($"q={refused}")).Ids);
+
+        await RenameTermAsync(team.Admin, renamed, renamed.Name, isActive: false);
+        Assert.Equal([resourceId], (await SearchAsync($"q={current}")).Ids);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Search_sees_only_the_current_published_version(bool inTermName)
     {
         var team = await CreateTeamAsync();
         var platform = await (await factory.CreateUserAsync((Roles.PlatformAdmin, null))).EnableMfaAsync();
         var old = $"w{Guid.NewGuid():N}";
         var current = $"w{Guid.NewGuid():N}";
         // Sempre visível, em outra categoria: um item oculto apareceria ao lado dele ou em hasNext.
-        var visible = await PublishContentAsync(await CreateTeamAsync(), WithAction($"{old} {current}"));
+        var terms = new Dictionary<string, string>();
+        foreach (var word in inTermName ? [old, current] : Array.Empty<string>())
+        {
+            terms[word] = (await CreateNamedTermAsync(team.Admin, word)).Id;
+        }
+
+        JsonNode With(params string[] words) =>
+            inTermName ? WithTerms("Caso", [.. words.Select(word => terms[word])]) : WithAction(string.Join(' ', words));
+        var visible = await PublishContentAsync(await CreateTeamAsync(), With(old, current));
 
         async Task AssertHiddenAsync(string word)
         {
@@ -1793,7 +1876,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
             Assert.True((await SearchAsync($"q={word}&pageSize=1")).HasNext);
         }
 
-        var first = await ReadDraftAsync(await CreateAsync(team, WithAction(old)).EnsureStatusAsync(HttpStatusCode.Created));
+        var first = await ReadDraftAsync(await CreateAsync(team, With(old)).EnsureStatusAsync(HttpStatusCode.Created));
         await AssertHiddenAsync(old);
         var submission = await SubmitAsync(team, first);
         await AssertHiddenAsync(old);
@@ -1801,7 +1884,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await AssertShownAsync(old, first.ResourceId);
 
         var url = $"/api/v1/resources/{first.ResourceId}";
-        var second = await ReadDraftAsync(await team.Author.Client.PostAsJsonAsync($"{url}/versions", WithAction(current))
+        var second = await ReadDraftAsync(await team.Author.Client.PostAsJsonAsync($"{url}/versions", With(current))
             .EnsureStatusAsync(HttpStatusCode.Created));
         await AssertHiddenAsync(current);
         submission = await SubmitAsync(team, second);

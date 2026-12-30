@@ -31,6 +31,8 @@ public sealed class TaxonomyTerm
     public Guid Id { get; init; } = Guid.NewGuid();
     public required TermType Type { get; init; }
     public required string Name { get; set; }
+    /// <summary>Nome normalizado para a busca; muda junto com <see cref="Name"/>.</summary>
+    public required string SearchName { get; set; }
     public required string Slug { get; set; }
     public bool IsActive { get; set; } = true;
     public Guid Revision { get; set; } = Guid.NewGuid();

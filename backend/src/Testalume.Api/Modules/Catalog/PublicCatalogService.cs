@@ -11,14 +11,7 @@ public sealed class PublicCatalogService(TestalumeDbContext context, ContentMapp
     public async Task<PageResponse<ResourceListItemResponse>> SearchAsync(
         SearchQuery query, CancellationToken cancellationToken)
     {
-        var rows = Published();
-        var words = ContentMapper.NormalizeForSearch(query.Q ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        // LIKE diferencia maiúsculas, mas o texto gravado e as palavras passam pela mesma normalização; ILIKE a refaria a cada linha.
-        foreach (var word in words.Distinct())
-        {
-            var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
-            rows = rows.Where(x => EF.Functions.Like(x.Version.SearchText!.Text, pattern, "\\"));
-        }
+        var rows = await WithWordsAsync(Published(), query.Q ?? "", cancellationToken);
 
         if (query.ModuleKey is { } module)
         {
@@ -62,6 +55,54 @@ public sealed class PublicCatalogService(TestalumeDbContext context, ContentMapp
             mapper.Details(found.Details!, item.ModuleKey), ContentMapper.Sources(found.Row.Version),
             ContentMapper.Terms(found.Terms));
     }
+
+    private async Task<IQueryable<PublishedRow>> WithWordsAsync(
+        IQueryable<PublishedRow> rows, string text, CancellationToken cancellationToken)
+    {
+        var words = ContentMapper.NormalizeForSearch(text)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
+        if (words.Count == 0)
+        {
+            return rows;
+        }
+
+        var termNames = await context.TaxonomyTerms
+            .Where(t => words.Any(word => t.SearchName.Contains(word)))
+            .Select(t => t.SearchName)
+            .ToListAsync(cancellationToken);
+        var inTerms = words.ToLookup(word => termNames.Any(name => name.Contains(word, StringComparison.Ordinal)));
+
+        // LIKE diferencia maiúsculas, mas o texto gravado e as palavras passam pela mesma normalização; ILIKE a refaria a cada linha.
+        // A palavra que não está em nenhum termo fica fora do OU abaixo, que impediria o uso do índice.
+        foreach (var pattern in inTerms[false].Select(LikePattern))
+        {
+            rows = rows.Where(x => EF.Functions.Like(x.Version.SearchText!.Text, pattern, "\\"));
+        }
+
+        if (!inTerms[true].Any())
+        {
+            return rows;
+        }
+
+        // Os nomes de cada versão são juntados uma vez só: procurar nos termos a cada palavra levaria segundos com muitas palavras.
+        var names =
+            from version in context.ResourceVersions
+            from term in version.Terms
+            group term by new { version.ResourceId, version.Number } into terms
+            select new { terms.Key, Text = string.Join("\n", terms.Select(t => t.SearchName)) };
+        var named = rows.LeftJoin(
+            names, x => new { x.Version.ResourceId, x.Version.Number }, n => n.Key, (row, n) => new { Row = row, Names = n!.Text });
+        foreach (var pattern in inTerms[true].Select(LikePattern))
+        {
+            named = named.Where(x => EF.Functions.Like(x.Row.Version.SearchText!.Text, pattern, "\\")
+                || EF.Functions.Like(x.Names, pattern, "\\"));
+        }
+
+        return named.Select(x => x.Row);
+    }
+
+    private static string LikePattern(string word) =>
+        $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
 
     private IQueryable<PublishedRow> Published() =>
         from resource in context.Resources.AsNoTracking()

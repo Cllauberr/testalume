@@ -91,7 +91,7 @@ public sealed class MigrationTests
         const string rows = """
             SELECT to_jsonb(v)::text AS "Value" FROM "ResourceVersions" v
             UNION ALL SELECT to_jsonb(d)::text FROM "TestCaseDetails" d
-            UNION ALL SELECT to_jsonb(t)::text FROM "TaxonomyTerms" t
+            UNION ALL SELECT (to_jsonb(t) - 'SearchName')::text FROM "TaxonomyTerms" t
             """;
         const string link = """
             INSERT INTO "VersionTerms" ("ResourceId", "VersionNumber", "TermId")
@@ -213,6 +213,46 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task Existing_terms_are_kept_and_receive_the_same_search_name_the_api_writes()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var migrator = context.GetService<IMigrator>();
+        const string before = "VersionSearchTexts";
+        const string rows = """
+            SELECT (to_jsonb(t) - 'SearchName')::text AS "Value" FROM "TaxonomyTerms" t ORDER BY "Slug"
+            """;
+        // Todos os caracteres do plano básico que a API aceita, separados por espaço como no teste das versões.
+        string[] names =
+        [
+            "Conexão C#", "𐐀 İ ΟΔΟΣ e\u0301",
+            .. Enumerable.Range(1, 0xFFFF).Select(code => (char)code)
+                .Where(c => !char.IsSurrogate(c) && c != '\uFFFE')
+                .Chunk(50).Select(characters => string.Join(' ', characters))
+        ];
+        await migrator.MigrateAsync(before);
+        await context.Database.ExecuteSqlAsync($"""
+            INSERT INTO "TaxonomyTerms" ("Id", "Type", "Name", "Slug", "IsActive", "Revision")
+            SELECT gen_random_uuid(), 'Tag', name, 't-' || n, n % 2 = 0, gen_random_uuid()
+            FROM unnest({names}) WITH ORDINALITY AS t (name, n)
+            """);
+        var expected = await context.Database.SqlQueryRaw<string>(rows).ToListAsync();
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        var terms = await context.TaxonomyTerms.AsNoTracking().ToListAsync();
+        Assert.Equal(names.Length, terms.Count);
+        Assert.All(terms, term => Assert.Equal(ContentMapper.NormalizeForSearch(term.Name), term.SearchName));
+        Assert.False(context.Database.HasPendingModelChanges());
+
+        await migrator.MigrateAsync(before);
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+    }
+
+    [Fact]
     public async Task Search_over_thousands_of_versions_uses_the_index()
     {
         await using var factory = new ApiFactory();
@@ -233,23 +273,31 @@ public sealed class MigrationTests
             SELECT "Id", 1, (SELECT string_agg(md5("Id"::text || n), ' ') FROM generate_series(1, 20) n) FROM "Resources";
             UPDATE "VersionSearchTexts" SET "Text" = "Text" || ' conexao recusada'
             WHERE "ResourceId" = (SELECT "Id" FROM "Resources" LIMIT 1);
+            INSERT INTO "TaxonomyTerms" ("Id", "Type", "Name", "SearchName", "Slug", "IsActive", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000e1', 'Technology', 'Navegador', 'navegador', 'navegador', true, gen_random_uuid());
+            INSERT INTO "VersionTerms" ("ResourceId", "VersionNumber", "TermId")
+            SELECT "Id", 1, '00000000-0000-0000-0000-0000000000e1' FROM "Resources";
             """);
         await context.Database.ExecuteSqlRawAsync("VACUUM ANALYZE");
         const string scans = """
             SELECT pg_stat_get_numscans('"IX_VersionSearchTexts_Text"'::regclass) AS "Value"
             """;
-        var initial = await context.Database.SqlQueryRaw<long>(scans).SingleAsync();
-
-        var page = await (await factory.CreateClient().GetAsync("/api/v1/resources?q=recusada%20conex%C3%A3o")
-            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
-
-        Assert.Equal(1, page.GetProperty("items").GetArrayLength());
-        // O PostgreSQL publica a contagem de uso do índice pouco depois da consulta.
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (await context.Database.SqlQueryRaw<long>(scans).SingleAsync() == initial)
+        // A segunda busca tem uma palavra que só está no nome do termo.
+        foreach (var words in new[] { "recusada%20conex%C3%A3o", "recusada%20navegador" })
         {
-            Assert.True(DateTime.UtcNow < deadline, "The search did not use the index.");
-            await Task.Delay(100);
+            var initial = await context.Database.SqlQueryRaw<long>(scans).SingleAsync();
+
+            var page = await (await factory.CreateClient().GetAsync($"/api/v1/resources?q={words}")
+                .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+
+            Assert.Equal(1, page.GetProperty("items").GetArrayLength());
+            // O PostgreSQL publica a contagem de uso do índice pouco depois da consulta.
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (await context.Database.SqlQueryRaw<long>(scans).SingleAsync() == initial)
+            {
+                Assert.True(DateTime.UtcNow < deadline, $"The search for {words} did not use the index.");
+                await Task.Delay(100);
+            }
         }
     }
 

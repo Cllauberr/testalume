@@ -33,7 +33,14 @@ public sealed class TermService(TestalumeDbContext context, IAccessService acces
         CreateTermRequest request, Actor actor, CancellationToken cancellationToken)
     {
         await EnsureManagerAsync(actor, cancellationToken);
-        var term = new TaxonomyTerm { Type = request.Type, Name = request.Name.Trim(), Slug = request.Slug };
+        var name = request.Name.Trim();
+        var term = new TaxonomyTerm
+        {
+            Type = request.Type,
+            Name = name,
+            SearchName = ContentMapper.NormalizeForSearch(name),
+            Slug = request.Slug
+        };
         context.TaxonomyTerms.Add(term);
         await context.SaveChangesAsync(cancellationToken);
         return ToAdminResponse(term);
@@ -56,6 +63,7 @@ public sealed class TermService(TestalumeDbContext context, IAccessService acces
         }
 
         term.Name = request.Name.Trim();
+        term.SearchName = ContentMapper.NormalizeForSearch(term.Name);
         term.Slug = request.Slug;
         term.IsActive = request.IsActive;
         term.Revision = Guid.NewGuid();
