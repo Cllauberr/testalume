@@ -19,7 +19,7 @@ npx.cmd --yes @redocly/cli lint contracts\testalume-api-v1.draft.yaml
 
 ## Convenções para rotas novas
 
-- Prefixo `/api/v1`. Mudança incompatível exige nova versão.
+- Prefixo `/api/v1`. Mudança incompatível exige nova versão; enquanto o contrato for rascunho e não houver cliente externo, ela pode ser feita em `/api/v1`.
 - Identificadores são textos opacos; o cliente não interpreta o formato. Datas em RFC 3339, UTC.
 - Listas usam `page` e `pageSize` e informam `hasNext`, sem total, para evitar uma contagem cara. Valor fora do intervalo responde `400`, sem correção silenciosa.
 - Filtros e ordenação são listas fechadas por rota; nunca nome de coluna.
