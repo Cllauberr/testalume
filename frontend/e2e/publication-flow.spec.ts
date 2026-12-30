@@ -117,6 +117,13 @@ async function call(request: APIRequestContext, method: string, url: string, tok
   return { body: await response.json(), etag: response.headers().etag };
 }
 
+/** Cria dados em lotes: a API de teste não usa pool, e todos de uma vez esgotariam as conexões do banco. */
+async function createMany(count: number, create: (index: number) => Promise<unknown>) {
+  for (let start = 0; start < count; start += 10) {
+    await Promise.all(Array.from({ length: Math.min(10, count - start) }, (_, offset) => create(start + offset)));
+  }
+}
+
 /** Caminho na API da versão aberta em `/author/<recurso>/<versão>`. */
 function versionUrl(page: Page): string {
   return new URL(page.url()).pathname.replace(/^\/author\/(.+)\/(\d+)$/, "/resources/$1/versions/$2");
@@ -277,9 +284,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
   grant(email, "Contributor");
   const create = async (type: string, name: string, slug: string) =>
     (await call(request, "POST", "/terms", token, { type, name, slug })).body;
-  for (let i = 0; i < 20; i++) {
-    await create("Tag", `Escolha ${String(i).padStart(2, "0")} ${run}`, `escolha-${run}-${i}`);
-  }
+  await createMany(20, (i) => create("Tag", `Escolha ${String(i).padStart(2, "0")} ${run}`, `escolha-${run}-${i}`));
   const far = await create("Tag", `Última opção ${run}`, `ultima-${run}`);
   const technology = await create("Technology", `Escolhida ${run}`, `escolhida-${run}`);
   const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
@@ -373,7 +378,7 @@ test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página d
   const categories = "/taxonomies/test-case-library/categories";
   const create = async (name: string, slug: string, parentCategoryId?: string) =>
     (await call(request, "POST", categories, token, { name, slug, parentCategoryId, isPublishable: false })).body.categoryId;
-  for (let i = 0; i < 100; i++) await create(`Lote ${i}`, `lote-${run}-${i}`);
+  await createMany(100, (i) => create(`Lote ${i}`, `lote-${run}-${i}`));
   const parentId = await create(`Zona ${run}`, `zona-${run}`);
   await create(`Filha ${run}`, `filha-${run}`, parentId);
 
@@ -390,9 +395,8 @@ test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página d
 
 test("administrador cria, renomeia, arquiva e reativa termos", async ({ page, request }) => {
   const token = await signInAsNewAdmin(page, request, `terms-${run}@example.test`);
-  for (let i = 0; i < 100; i++) {
-    await call(request, "POST", "/terms", token, { type: "Tag", name: `Lote ${i}`, slug: `lote-${run}-${i}` });
-  }
+  await createMany(100, (i) =>
+    call(request, "POST", "/terms", token, { type: "Tag", name: `Lote ${i}`, slug: `lote-${run}-${i}` }));
   const slug = `zona-${run}`;
   const row = (tab: Page, type: string) =>
     tab.getByRole("region", { name: type }).getByRole("listitem").filter({ has: tab.locator(`input[name="slug"][value="${slug}"]`) });
