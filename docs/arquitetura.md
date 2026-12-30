@@ -81,13 +81,13 @@ A branch inteira é comparada com a `main`; na `main`, só o que o push trouxe. 
 - `CatalogResource`: módulo, categoria, disponibilidade e número da versão publicada.
 - `ResourceVersion`: conteúdo comum e estado, com chave recurso + número. As fontes são JSON na mesma linha.
 - `VersionDetails`: conteúdo próprio do módulo, um por versão e com a mesma chave. Cada módulo tem a sua tabela; hoje, só `TestCaseDetails`, com os passos em JSON.
-- `TaxonomyTerm`: tag ou tecnologia, comum a todos os módulos, com slug único por tipo. Não se apaga, só se arquiva. Liga-se à versão pela tabela `VersionTerms`; renomear vale na hora em toda versão.
+- `TaxonomyTerm`: tag, tecnologia ou fornecedor, comum a todos os módulos, com slug único por tipo. Não se apaga, só se arquiva. Liga-se à versão pela tabela `VersionTerms`; renomear vale na hora em toda versão.
 - `VersionContributor`: autores da versão, usados para detectar conflito de interesse.
 - `Submission`, `ReviewEvent`, `Appeal` e `AvailabilityEvent`: envio, decisões, apelações e mudanças de disponibilidade.
 
 O banco reforça as regras mais sensíveis: uma versão aberta por recurso, categoria do mesmo módulo, uma apelação por decisão. Triggers impedem alterar ou apagar `ReviewEvents`, `AvailabilityEvents` e `AdministrativeAuditEvents`.
 
-Editar os detalhes ou os termos troca também a `Revision` da versão, que gera o `ETag`. Fornecedores e relações não existem ainda.
+Editar os detalhes ou os termos troca também a `Revision` da versão, que gera o `ETag`. Relações não existem ainda.
 
 ## Ciclo de publicação
 
@@ -98,7 +98,7 @@ Editar os detalhes ou os termos troca também a `Revision` da versão, que gera 
 
 O público vê só a versão publicada vigente de recurso `Active` em categoria publicável. Estados e regras: [ADR-008](decisoes/ADR-008-nucleo-compartilhado.md). Quem pode o quê: [autorização](autorizacao.md).
 
-A busca pública procura o texto no título e no resumo, com filtros de módulo, categoria, idioma e termos (tag e tecnologia). Com vários termos, o recurso precisa ter todos. **Previsto:** buscar o texto também no conteúdo, nas tags e nas tecnologias.
+A busca pública procura o texto no título e no resumo, com filtros de módulo, categoria, idioma e termos (tag, tecnologia e fornecedor). Com vários termos, o recurso precisa ter todos. **Previsto:** buscar o texto também no conteúdo, nas tags e nas tecnologias.
 
 ## Conta e sessão
 

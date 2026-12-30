@@ -58,7 +58,7 @@ Os papéis administrativos são `EditorialAdmin` e `PlatformAdmin`. Nenhum papel
 | Bloquear | Justificativa e referência do incidente. Desbloquear exige só a referência e volta à disponibilidade anterior |
 | Ver categorias ocultas | `taxonomy.manage` |
 | Editar categoria | `etag` atual em `If-Match`; a categoria-pai é do mesmo módulo e não forma ciclo, mesmo com edições simultâneas |
-| Ver termos arquivados e criar termo | `taxonomy.manage` em qualquer módulo: tags e tecnologias são da plataforma toda |
+| Ver termos arquivados e criar termo | `taxonomy.manage` em qualquer módulo: tags, tecnologias e fornecedores são da plataforma toda |
 | Editar, arquivar e reativar termo | O mesmo, com o `etag` atual em `If-Match`. O tipo não muda |
 
 ## Comandos administrativos
