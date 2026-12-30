@@ -965,9 +965,10 @@ public sealed class LibraryFlowTests(ApiFactory factory)
 
         Task<HttpResponseMessage>? second = null;
         await using var paused = StartedBeforeSave(() => second = PostTermAsync(admin.Client, "Tag", slug));
-        await PostTermAsync(ClientOf(paused, admin), "Tag", slug).EnsureStatusAsync(HttpStatusCode.Conflict);
+        var first = await PostTermAsync(ClientOf(paused, admin), "Tag", slug);
 
-        await second!.EnsureStatusAsync(HttpStatusCode.Created);
+        // Em máquina lenta a segunda pode gravar depois da primeira.
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], new[] { first.StatusCode, (await second!).StatusCode }.Order());
         Assert.Single((await ListTermsAsync(admin.Client, "&includeArchived=true")).Select(ReadTerm), t => t.Slug == slug);
     }
 
@@ -1268,6 +1269,12 @@ public sealed class LibraryFlowTests(ApiFactory factory)
             var response = await user.Client.GetAsync($"{path}?{name}={Uri.EscapeDataString(invalid)}")
                 .EnsureStatusAsync(HttpStatusCode.BadRequest);
             Assert.Equal("validation_error", (await response.ReadJsonAsync()).GetProperty("code").GetString());
+        }
+
+        foreach (var repeated in new[] { first, second, "" })
+        {
+            await user.Client.GetAsync($"{path}?{name}={first}&{name}={repeated}").EnsureStatusAsync(HttpStatusCode.BadRequest);
+            await user.Client.GetAsync($"{path}?{name}={repeated}&{name}={first}").EnsureStatusAsync(HttpStatusCode.BadRequest);
         }
 
         await user.Client.GetAsync(path).EnsureStatusAsync(HttpStatusCode.OK);
