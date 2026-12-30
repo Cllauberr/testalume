@@ -438,6 +438,59 @@ public sealed class IdentityTests(ApiFactory factory)
     }
 }
 
+[Collection(ApiCollection.Name)]
+public sealed class LastPlatformAdminTests
+{
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_revocations_keep_one_platform_admin()
+    {
+        // Banco próprio: administradores criados por outros testes esconderiam a falha.
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var admins = new[]
+        {
+            await factory.CreateUserAsync((Roles.PlatformAdmin, null)),
+            await factory.CreateUserAsync((Roles.PlatformAdmin, null))
+        };
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+
+        // O PostgreSQL congela pg_stat_activity dentro de uma transação; por isso, uma conexão trava e outra observa.
+        using var blockerScope = factory.Services.CreateScope();
+        var blocker = blockerScope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+
+        // Segura a gravação das concessões até as duas revogações estarem em andamento, paradas em alguma trava.
+        Task<Exception?>[] revocations;
+        await using (var transaction = await blocker.Database.BeginTransactionAsync())
+        {
+            await blocker.Database.ExecuteSqlAsync(
+                $"""SELECT 1 FROM "ScopedRoleAssignments" WHERE "Role" = {Roles.PlatformAdmin} FOR UPDATE""");
+            revocations = [.. admins.Select(admin => Record.ExceptionAsync(() => factory.GrantAsync(grants =>
+                grants.RevokeRoleAsync(admin.Email, Roles.PlatformAdmin, null, "integration test"))))];
+            await WaitForBlockedConnectionsAsync(context, revocations.Length);
+            await transaction.CommitAsync();
+        }
+
+        var refusal = Assert.Single(await Task.WhenAll(revocations), e => e is not null);
+        Assert.Equal("The last active PlatformAdmin cannot be removed.", Assert.IsType<InvalidOperationException>(refusal).Message);
+        Assert.Equal(1, await context.ScopedRoleAssignments.CountAsync(a => a.Role == Roles.PlatformAdmin && a.RevokedAt == null));
+        Assert.Equal(1, await context.AdministrativeAuditEvents.CountAsync(e => e.Action == "role.revoke"));
+    }
+
+    private static async Task WaitForBlockedConnectionsAsync(TestalumeDbContext context, int expected)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while (await context.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+            """).SingleAsync(timeout.Token) < expected)
+        {
+            await Task.Delay(50, timeout.Token);
+        }
+    }
+}
+
 public sealed class RateLimitedApiFactory : ApiFactory
 {
     protected override int IdentityRequestsPerMinute => 2;

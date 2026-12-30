@@ -54,6 +54,14 @@ public sealed class GrantService(TestalumeDbContext context, ModuleKeys modules,
     {
         Validate(justification);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (role == Roles.PlatformAdmin)
+        {
+            // Trava comum a todas as contas, sempre antes da trava da conta: a próxima revogação só confere
+            // se resta outro administrador depois que a anterior terminar.
+            await context.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtext({Roles.PlatformAdmin}))", cancellationToken);
+        }
+
         var userId = await LockUserAsync(email, cancellationToken);
         var assignments = await context.ScopedRoleAssignments
             .Where(a => a.UserId == userId && a.Role == role && a.ModuleKey == moduleKey && a.RevokedAt == null)

@@ -75,7 +75,7 @@ dotnet run -- admin reset-mfa <email> "<justificativa>"
 - Revogar `EditorialAdmin` revoga também as permissões individuais do módulo. Devolver o papel não as devolve.
 - Concessões anteriores a esta regra, feitas a quem não é `EditorialAdmin`, não têm efeito. Conceder o papel as encerra e audita na mesma gravação; o que ainda for necessário precisa ser concedido de novo.
 - Comandos simultâneos de papel ou permissão para a mesma pessoa rodam um de cada vez.
-- O último `PlatformAdmin` não pode ser revogado.
+- O último `PlatformAdmin` não pode ser revogado, nem por comandos simultâneos em contas diferentes.
 
 ## Divergências
 
