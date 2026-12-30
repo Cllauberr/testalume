@@ -40,6 +40,12 @@ paths:
         - { name: q, in: query, schema: { type: string, maxLength: 100 } }
         - { name: moduleKey, in: query, schema: { $ref: '#/components/schemas/ModuleKey' } }
         - { name: categoryId, in: query, schema: { type: string } }
+        - name: termId
+          in: query
+          description: |
+            Tag ou tecnologia. Repita o parâmetro para exigir todos os termos (`termId=a&termId=b`); vale a versão publicada vigente.
+            Termo arquivado continua filtrando; termo inexistente dá página vazia. ID repetido, vazio ou malformado responde 400.
+          schema: { type: array, maxItems: 5, uniqueItems: true, items: { type: string } }
         - { name: language, in: query, schema: { $ref: '#/components/schemas/Language' } }
         - { name: sort, in: query, schema: { type: string, enum: [updatedAtDesc, titleAsc], default: updatedAtDesc } }
       responses:

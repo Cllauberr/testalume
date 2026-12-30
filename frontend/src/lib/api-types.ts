@@ -1136,6 +1136,11 @@ export interface operations {
                 q?: string;
                 moduleKey?: components["schemas"]["ModuleKey"];
                 categoryId?: string;
+                /**
+                 * @description Tag ou tecnologia. Repita o parâmetro para exigir todos os termos (`termId=a&termId=b`); vale a versão publicada vigente.
+                 *     Termo arquivado continua filtrando; termo inexistente dá página vazia. ID repetido, vazio ou malformado responde 400.
+                 */
+                termId?: string[];
                 language?: components["schemas"]["Language"];
                 sort?: "updatedAtDesc" | "titleAsc";
             };
