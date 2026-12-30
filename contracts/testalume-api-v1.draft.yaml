@@ -22,7 +22,7 @@ tags:
   - { name: Catalog, description: Leitura pública. }
   - { name: Authoring, description: Autoria de rascunhos e submissões. }
   - { name: Moderation, description: "Revisão editorial, apelações e disponibilidade." }
-  - { name: Taxonomy, description: "Categorias por módulo; tags e tecnologias da plataforma toda." }
+  - { name: Taxonomy, description: "Categorias por módulo; tags, tecnologias e fornecedores da plataforma toda." }
   - { name: Identity, description: "Contas, sessão e MFA." }
 
 paths:
@@ -43,7 +43,7 @@ paths:
         - name: termId
           in: query
           description: |
-            Tag ou tecnologia. Repita o parâmetro para exigir todos os termos (`termId=a&termId=b`); vale a versão publicada vigente.
+            Tag, tecnologia ou fornecedor. Repita o parâmetro para exigir todos os termos (`termId=a&termId=b`); vale a versão publicada vigente.
             Termo arquivado continua filtrando; termo inexistente dá página vazia. ID repetido, vazio ou malformado responde 400.
           schema: { type: array, maxItems: 5, uniqueItems: true, items: { type: string } }
         - { name: language, in: query, schema: { $ref: '#/components/schemas/Language' } }
@@ -455,7 +455,7 @@ paths:
     get:
       tags: [Taxonomy]
       operationId: listTerms
-      summary: Listar tags e tecnologias ativas
+      summary: Listar tags, tecnologias e fornecedores ativos
       security: []
       x-gate: 1
       x-authorization: { permission: resource.read.published, rules: "Somente termos ativos; includeArchived exige taxonomy.manage em algum módulo." }
@@ -794,7 +794,7 @@ components:
           maxItems: 20
           uniqueItems: true
           description: |
-            Tags e tecnologias, sem ordem. Obrigatório para que esquecê-lo não apague os termos; sem termos, envie `[]`.
+            Tags, tecnologias e fornecedores, sem ordem. Obrigatório para que esquecê-lo não apague os termos; sem termos, envie `[]`.
             Termo inexistente responde 400. Termo arquivado só é aceito se alguma versão do mesmo recurso já o usa.
           items: { type: string }
     CreateResourceRequest:
@@ -832,7 +832,7 @@ components:
             isPublishable: { type: boolean }
             etag: { type: string, description: "Valor a enviar em If-Match ao editar a categoria, com as aspas." }
 
-    TermType: { type: string, enum: [Tag, Technology] }
+    TermType: { type: string, enum: [Tag, Technology, Vendor] }
     TermSummary:
       type: object
       required: [termId, type, name, slug]
