@@ -35,7 +35,7 @@ flowchart LR
 | `backend/src/Testalume.Api/` | Projeto da API; contém `Modules`, `Infrastructure` e `Migrations` |
 | `Modules/Identity` | Cadastro, confirmação de e-mail, senha, sessão e TOTP |
 | `Modules/Authorization` | Papéis, permissões, concessões e comandos administrativos |
-| `Modules/Catalog` | Núcleo comum a todo módulo de conteúdo: categorias, versões, revisão, apelação, disponibilidade e leitura pública |
+| `Modules/Catalog` | Núcleo comum a todo módulo de conteúdo: categorias, termos, versões, revisão, apelação, disponibilidade e leitura pública |
 | `Modules/TestCases` | TestCase Library: só os detalhes do caso de teste |
 | `Infrastructure/Api` | Erros, paginação, JSON estrito e limite de corpo |
 | `Infrastructure/Persistence`, `Migrations/` | `TestalumeDbContext`, mapeamentos e migrations |
@@ -81,12 +81,13 @@ A branch inteira é comparada com a `main`; na `main`, só o que o push trouxe. 
 - `CatalogResource`: módulo, categoria, disponibilidade e número da versão publicada.
 - `ResourceVersion`: conteúdo comum e estado, com chave recurso + número. As fontes são JSON na mesma linha.
 - `VersionDetails`: conteúdo próprio do módulo, um por versão e com a mesma chave. Cada módulo tem a sua tabela; hoje, só `TestCaseDetails`, com os passos em JSON.
+- `TaxonomyTerm`: tag ou tecnologia, comum a todos os módulos, com slug único por tipo. Não se apaga, só se arquiva. Ainda não se liga às versões (R-21b).
 - `VersionContributor`: autores da versão, usados para detectar conflito de interesse.
 - `Submission`, `ReviewEvent`, `Appeal` e `AvailabilityEvent`: envio, decisões, apelações e mudanças de disponibilidade.
 
 O banco reforça as regras mais sensíveis: uma versão aberta por recurso, categoria do mesmo módulo, uma apelação por decisão. Triggers impedem alterar ou apagar `ReviewEvents`, `AvailabilityEvents` e `AdministrativeAuditEvents`.
 
-Editar os detalhes troca também a `Revision` da versão, que gera o `ETag`. Tags, tecnologias, fornecedores e relações não existem ainda (R-21 a R-23).
+Editar os detalhes troca também a `Revision` da versão, que gera o `ETag`. Fornecedores e relações não existem ainda (R-22 e R-23).
 
 ## Ciclo de publicação
 
