@@ -1791,6 +1791,9 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var team = await CreateTeamAsync();
         var first = await CreateNamedTermAsync(team.Admin, @"Conexão C#_100% \o/ açaí", type);
         var second = await CreateNamedTermAsync(team.Admin, "Mensageria");
+        // Sem um termo com o nome emendado, a palavra só seria procurada no conteúdo, e nunca nos nomes juntados.
+        await CreateNamedTermAsync(team.Admin, "acaimensageria", type);
+        await CreateNamedTermAsync(team.Admin, "mensageriaconexao", type);
         var both = await PublishContentAsync(team, WithTerms("Cobrança por conexao", first.Id, second.Id));
         var onlyFirst = await PublishContentAsync(team, WithTerms("Cobrança", first.Id));
         await PublishContentAsync(team, WithTerms("Cobrança"));
