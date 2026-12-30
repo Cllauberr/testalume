@@ -13,10 +13,11 @@ public sealed class PublicCatalogService(TestalumeDbContext context, ContentMapp
     {
         var rows = Published();
         var words = ContentMapper.NormalizeForSearch(query.Q ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        // LIKE diferencia maiúsculas, mas o texto gravado e as palavras passam pela mesma normalização; ILIKE a refaria a cada linha.
         foreach (var word in words.Distinct())
         {
             var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
-            rows = rows.Where(x => EF.Functions.ILike(x.Version.SearchText!.Text, pattern, "\\"));
+            rows = rows.Where(x => EF.Functions.Like(x.Version.SearchText!.Text, pattern, "\\"));
         }
 
         if (query.ModuleKey is { } module)
