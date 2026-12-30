@@ -102,6 +102,18 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
         return (await factory.CreateUserAsync((Roles.Contributor, module)), category.GetProperty("categoryId").GetString()!);
     }
 
+    [Fact]
+    public async Task Terms_are_managed_by_the_editorial_admin_of_any_module()
+    {
+        foreach (var module in new[] { Module, TestCases })
+        {
+            var admin = await (await factory.CreateUserAsync((Roles.EditorialAdmin, module))).EnableMfaAsync();
+            var slug = $"t-{Guid.NewGuid():N}";
+            await admin.Client.PostAsJsonAsync("/api/v1/terms", new { type = "Tag", name = slug, slug })
+                .EnsureStatusAsync(HttpStatusCode.Created);
+        }
+    }
+
     private static Task<HttpResponseMessage> CreateAsync(TestUser author, string moduleKey, string categoryId, object details) =>
         author.Client.PostAsJsonAsync("/api/v1/resources", new { moduleKey, categoryId, initialVersion = Content(details) });
 

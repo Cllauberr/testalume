@@ -20,6 +20,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
 {
     private const string Module = "test-case-library";
     private const string Categories = $"/api/v1/taxonomies/{Module}/categories";
+    private const string Terms = "/api/v1/terms";
 
     private sealed record Team(TestUser Admin, TestUser Author, TestUser Reviewer, string CategoryId, string CategoryETag);
 
@@ -757,6 +758,201 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await second!.EnsureStatusAsync(HttpStatusCode.BadRequest);
         Assert.Equal(b.Id, (await FindCategoryAsync(admin, a.Id)).ParentId);
         Assert.Null((await FindCategoryAsync(admin, b.Id)).ParentId);
+    }
+
+    private sealed record TermState(string Id, string Type, string Name, string Slug, bool IsActive, string ETag);
+
+    private static async Task<TermState> ReadTermAsync(HttpResponseMessage response) =>
+        ReadTerm(await response.ReadJsonAsync());
+
+    private static TermState ReadTerm(JsonElement term) => new(
+        term.GetProperty("termId").GetString()!,
+        term.GetProperty("type").GetString()!,
+        term.GetProperty("name").GetString()!,
+        term.GetProperty("slug").GetString()!,
+        term.GetProperty("isActive").GetBoolean(),
+        term.GetProperty("etag").GetString()!);
+
+    private async Task<TestUser> CreateEditorialAdminAsync() =>
+        await (await factory.CreateUserAsync((Roles.EditorialAdmin, Module))).EnableMfaAsync();
+
+    private static Task<HttpResponseMessage> PostTermAsync(HttpClient client, string type, string slug) =>
+        client.PostAsJsonAsync(Terms, new { type, name = slug, slug });
+
+    private static async Task<TermState> CreateTermAsync(TestUser admin, string type = "Tag") =>
+        await ReadTermAsync(await PostTermAsync(admin.Client, type, $"t-{Guid.NewGuid():N}")
+            .EnsureStatusAsync(HttpStatusCode.Created));
+
+    private static Task<HttpResponseMessage> EditTermAsync(
+        HttpClient client, TermState term, string? ifMatch, string? name = null, string? slug = null, bool isActive = true) =>
+        SendAsync(
+            client, HttpMethod.Put, $"{Terms}/{term.Id}",
+            new { name = name ?? term.Name, slug = slug ?? term.Slug, isActive }, ifMatch);
+
+    private static async Task<List<JsonElement>> ListTermsAsync(HttpClient client, string query = "")
+    {
+        var terms = new List<JsonElement>();
+        for (var page = 1; ; page++)
+        {
+            var list = await (await client.GetAsync($"{Terms}?pageSize=100&page={page}{query}")
+                .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+            terms.AddRange(list.GetProperty("items").EnumerateArray());
+            if (!list.GetProperty("hasNext").GetBoolean())
+            {
+                return terms;
+            }
+        }
+    }
+
+    private static async Task<TermState> FindTermAsync(TestUser admin, string id) =>
+        (await ListTermsAsync(admin.Client, "&includeArchived=true")).Select(ReadTerm).Single(t => t.Id == id);
+
+    [Fact]
+    public async Task Terms_are_listed_by_type_without_the_archived_ones()
+    {
+        var admin = await CreateEditorialAdminAsync();
+        var anonymous = factory.CreateClient();
+        var tag = await CreateTermAsync(admin);
+        var technology = await CreateTermAsync(admin, "Technology");
+        var archived = await CreateTermAsync(admin);
+        archived = await ReadTermAsync(await EditTermAsync(admin.Client, archived, archived.ETag, isActive: false)
+            .EnsureStatusAsync(HttpStatusCode.OK));
+        Assert.False(archived.IsActive);
+
+        static List<string> Ids(List<JsonElement> terms) => [.. terms.Select(t => t.GetProperty("termId").GetString()!)];
+        var all = await ListTermsAsync(anonymous);
+        Assert.Contains(tag.Id, Ids(all));
+        Assert.Contains(technology.Id, Ids(all));
+        Assert.DoesNotContain(archived.Id, Ids(all));
+        Assert.All(all, term => Assert.Equal(
+            ["name", "slug", "termId", "type"], term.EnumerateObject().Select(field => field.Name).Order()));
+
+        var tags = await ListTermsAsync(anonymous, "&type=Tag");
+        Assert.Contains(tag.Id, Ids(tags));
+        Assert.All(tags, term => Assert.Equal("Tag", term.GetProperty("type").GetString()));
+
+        var managed = (await ListTermsAsync(admin.Client, "&type=Tag&includeArchived=true")).Select(ReadTerm).ToList();
+        Assert.Contains(tag, managed);
+        Assert.Contains(archived, managed);
+        Assert.DoesNotContain(technology, managed);
+
+        await EditTermAsync(admin.Client, archived, archived.ETag).EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Contains(archived.Id, Ids(await ListTermsAsync(anonymous)));
+    }
+
+    [Fact]
+    public async Task Terms_are_managed_only_with_the_taxonomy_permission_and_mfa()
+    {
+        var term = await CreateTermAsync(await CreateEditorialAdminAsync());
+
+        async Task AssertRefusedAsync(HttpClient client, HttpStatusCode expected)
+        {
+            await client.GetAsync($"{Terms}?includeArchived=true").EnsureStatusAsync(expected);
+            await PostTermAsync(client, "Tag", $"t-{Guid.NewGuid():N}").EnsureStatusAsync(expected);
+            await EditTermAsync(client, term, term.ETag, "Alterado").EnsureStatusAsync(expected);
+        }
+
+        await AssertRefusedAsync(factory.CreateClient(), HttpStatusCode.Unauthorized);
+        await AssertRefusedAsync(
+            (await factory.CreateUserAsync((Roles.Contributor, Module), (Roles.Reviewer, Module))).Client, HttpStatusCode.Forbidden);
+        await AssertRefusedAsync((await factory.CreateUserAsync((Roles.EditorialAdmin, Module))).Client, HttpStatusCode.Forbidden);
+        await AssertRefusedAsync(
+            (await (await factory.CreateUserAsync((Roles.PlatformAdmin, null))).EnableMfaAsync()).Client, HttpStatusCode.Forbidden);
+
+        Assert.Equal(term, await FindTermAsync(await CreateEditorialAdminAsync(), term.Id));
+    }
+
+    [Fact]
+    public async Task Term_slug_is_unique_within_its_type()
+    {
+        var admin = await CreateEditorialAdminAsync();
+        var tag = await CreateTermAsync(admin);
+        var other = await CreateTermAsync(admin);
+
+        await PostTermAsync(admin.Client, "Tag", tag.Slug).EnsureStatusAsync(HttpStatusCode.Conflict);
+        await PostTermAsync(admin.Client, "Technology", tag.Slug).EnsureStatusAsync(HttpStatusCode.Created);
+        await EditTermAsync(admin.Client, other, other.ETag, slug: tag.Slug).EnsureStatusAsync(HttpStatusCode.Conflict);
+        Assert.Equal(other, await FindTermAsync(admin, other.Id));
+
+        await EditTermAsync(admin.Client, tag, tag.ETag, isActive: false).EnsureStatusAsync(HttpStatusCode.OK);
+        await PostTermAsync(admin.Client, "Tag", tag.Slug).EnsureStatusAsync(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Terms_refuse_invalid_input()
+    {
+        var admin = await CreateEditorialAdminAsync();
+        var term = await CreateTermAsync(admin);
+        var limit = $"{Guid.NewGuid():N}".PadRight(100, 'a');
+
+        foreach (var invalid in new object[]
+                 {
+                     new { name = "x", slug = "x" },
+                     new { type = "Supplier", name = "x", slug = "x" },
+                     new { type = 0, name = "x", slug = "x" },
+                     new { type = "Tag", name = " ", slug = "x" },
+                     new { type = "Tag", name = "a\0b", slug = "x" },
+                     new { type = "Tag", name = limit + "a", slug = "x" },
+                     new { type = "Tag", name = "x", slug = limit + "a" },
+                     new { type = "Tag", name = "x", slug = "Com Espaço" }
+                 })
+        {
+            await admin.Client.PostAsJsonAsync(Terms, invalid).EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+
+        foreach (var invalid in new object[]
+                 {
+                     new { name = "x", slug = "x" },
+                     new { name = " ", slug = "x", isActive = true },
+                     new { name = "x", slug = "-x", isActive = true },
+                     new { type = "Technology", name = "x", slug = "x", isActive = true }
+                 })
+        {
+            await SendAsync(admin.Client, HttpMethod.Put, $"{Terms}/{term.Id}", invalid, term.ETag)
+                .EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+
+        Assert.Equal(term, await FindTermAsync(admin, term.Id));
+        await factory.CreateClient().GetAsync($"{Terms}?type=Supplier").EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await PostTermAsync(admin.Client, "Tag", limit).EnsureStatusAsync(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Term_updates_require_the_current_etag()
+    {
+        var admin = await CreateEditorialAdminAsync();
+        var created = await CreateTermAsync(admin);
+
+        await EditTermAsync(admin.Client, created, null).EnsureStatusAsync(HttpStatusCode.PreconditionRequired);
+        foreach (var malformed in new[] { "*", created.ETag.Trim('"'), $"W/{created.ETag}" })
+        {
+            await EditTermAsync(admin.Client, created, malformed).EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        }
+
+        await EditTermAsync(admin.Client, created with { Id = Guid.NewGuid().ToString() }, created.ETag)
+            .EnsureStatusAsync(HttpStatusCode.NotFound);
+
+        var updated = await ReadTermAsync(await EditTermAsync(admin.Client, created, created.ETag, " Primeira ")
+            .EnsureStatusAsync(HttpStatusCode.OK));
+        Assert.NotEqual(created.ETag, updated.ETag);
+        Assert.Equal(created with { Name = "Primeira", ETag = updated.ETag }, updated);
+        await EditTermAsync(admin.Client, created, created.ETag, "Atrasada").EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        Assert.Equal(updated, await FindTermAsync(admin, created.Id));
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Simultaneous_term_edits_do_not_overwrite_each_other()
+    {
+        var admin = await CreateEditorialAdminAsync();
+        var term = await CreateTermAsync(admin);
+
+        await using var paused = StartedBeforeSave(() =>
+            EditTermAsync(admin.Client, term, term.ETag, "Vencedora").EnsureStatusAsync(HttpStatusCode.OK));
+        await EditTermAsync(ClientOf(paused, admin), term, term.ETag, "Atrasada")
+            .EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+
+        Assert.Equal("Vencedora", (await FindTermAsync(admin, term.Id)).Name);
     }
 
     [Fact]

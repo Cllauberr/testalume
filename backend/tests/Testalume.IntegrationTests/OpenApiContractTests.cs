@@ -23,6 +23,8 @@ public sealed partial class OpenApiContractTests(ApiFactory factory)
             "string, obrigatório", "string, opcional"),
         Difference("PUT /api/v1/taxonomies/{moduleKey}/categories/{categoryId} | header if-match",
             "string, obrigatório", "string, opcional"),
+        Difference("PUT /api/v1/terms/{termId} | header if-match",
+            "string, obrigatório", "string, opcional"),
         // Módulo desconhecido na rota responde 404, e não 400.
         Difference("GET /api/v1/taxonomies/{moduleKey}/categories | path moduleKey",
             "string, valores [test-case-library], obrigatório", "string, obrigatório"),
