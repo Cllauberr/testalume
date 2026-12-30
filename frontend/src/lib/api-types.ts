@@ -1134,7 +1134,7 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 pageSize?: components["parameters"]["PageSize"];
                 /**
-                 * @description Palavras separadas por espaço; todas precisam aparecer no título, no resumo ou no conteúdo do módulo, em qualquer ordem e mesmo como parte de outra.
+                 * @description Palavras separadas por espaço; todas precisam aparecer, em qualquer ordem e mesmo como parte de outra, no título, no resumo, no conteúdo do módulo ou no nome atual de uma tag, tecnologia ou fornecedor, inclusive arquivado. Cada palavra pode estar em um lugar diferente.
                  *     Acentos e maiúsculas não importam, e `%`, `_` e `\` são texto comum; vale a versão publicada vigente. Vazio não filtra, e o texto não muda a ordenação.
                  */
                 q?: string;
