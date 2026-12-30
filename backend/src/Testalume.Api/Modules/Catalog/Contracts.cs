@@ -46,13 +46,13 @@ public sealed record VersionContentDto : IValidatableObject
     public required string Title { get; init; }
 
     [MaxLength(2000)]
-    public string? Summary { get; init; }
+    public required string? Summary { get; init; }
 
     [Required, AllowedValues("pt-BR", "en-US")]
     public required string Language { get; init; }
 
     [MaxLength(500)]
-    public string? ChangeSummary { get; init; }
+    public required string? ChangeSummary { get; init; }
 
     [Required, ValidateRuntimeType]
     public required VersionDetailsDto Details { get; init; }
@@ -102,7 +102,7 @@ public sealed record CategoryRequest
     [Required, MaxLength(100), RegularExpression("^[a-z0-9]+(-[a-z0-9]+)*$")]
     public required string Slug { get; init; }
 
-    public Guid? ParentCategoryId { get; init; }
+    public required Guid? ParentCategoryId { get; init; }
 
     public required bool IsPublishable { get; init; }
 }

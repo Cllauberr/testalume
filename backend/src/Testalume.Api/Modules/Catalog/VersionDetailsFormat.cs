@@ -4,6 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
+using Testalume.Infrastructure.Api;
 
 namespace Testalume.Modules.Catalog;
 
@@ -23,7 +24,7 @@ internal static class VersionDetailsFormat
             }
 
             // Sem kind, o padrão para um tipo abstrato é NotSupportedException, que viraria erro 500.
-            type.CreateObject = () => throw new JsonException($"{Discriminator} is required.");
+            type.CreateObject = () => throw new MissingFieldsException([Discriminator]);
             type.PolymorphismOptions = new JsonPolymorphismOptions
             {
                 TypeDiscriminatorPropertyName = Discriminator,

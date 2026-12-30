@@ -35,7 +35,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var author = await factory.CreateUserAsync((Roles.Contributor, Module));
         var reviewer = await factory.CreateUserAsync((Roles.Reviewer, Module));
         var slug = $"c-{Guid.NewGuid():N}";
-        var category = await (await admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, isPublishable = true })
+        var category = await (await admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, parentCategoryId = (string?)null, isPublishable = true })
             .EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync();
         return new Team(admin, author, reviewer, category.GetProperty("categoryId").GetString()!, category.GetProperty("etag").GetString()!);
     }
@@ -43,7 +43,9 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     private static object Content(string title, string origin = "Original", string[]? termIds = null) => new
     {
         title,
+        summary = (string?)null,
         language = "pt-BR",
+        changeSummary = (string?)null,
         origin,
         aiAssisted = false,
         sources = Array.Empty<object>(),
@@ -52,6 +54,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         {
             kind = "test-case",
             priority = "P2",
+            preconditions = Array.Empty<string>(),
             steps = new[] { new { order = 1, action = "Abrir a página", expectedResult = "A página é exibida" } }
         }
     };
@@ -632,7 +635,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
                 new { name = "x", slug = $"x-{Guid.NewGuid():N}", parentCategoryId = hiddenId, isPublishable = true },
                 team.CategoryETag)
             .EnsureStatusAsync(HttpStatusCode.BadRequest);
-        await team.Admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, isPublishable = true })
+        await team.Admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, parentCategoryId = (string?)null, isPublishable = true })
             .EnsureStatusAsync(HttpStatusCode.Conflict);
     }
 
@@ -647,7 +650,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     private static async Task<CategoryState> CreateCategoryAsync(TestUser admin)
     {
         var slug = $"c-{Guid.NewGuid():N}";
-        return ReadCategory(await (await admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, isPublishable = true })
+        return ReadCategory(await (await admin.Client.PostAsJsonAsync(Categories, new { name = slug, slug, parentCategoryId = (string?)null, isPublishable = true })
             .EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync());
     }
 
@@ -1156,6 +1159,101 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await team.Author.Client.PostAsJsonAsync(versions, empty).EnsureStatusAsync(HttpStatusCode.Created);
     }
 
+    private static async Task AssertMissingAsync(Task<HttpResponseMessage> request, params string[] fields)
+    {
+        var problem = await (await request.EnsureStatusAsync(HttpStatusCode.BadRequest)).ReadJsonAsync();
+        Assert.Equal("validation_error", problem.GetProperty("code").GetString());
+        Assert.Equal(fields.Order(), problem.GetProperty("errors").EnumerateObject().Select(e => e.Name).Order());
+        Assert.DoesNotContain("Testalume", problem.GetRawText());
+        Assert.DoesNotContain("Dto", problem.GetRawText());
+    }
+
+    private static JsonObject Parent(JsonNode content, string path) =>
+        (path.StartsWith("details.", StringComparison.Ordinal) ? content["details"]! : content).AsObject();
+
+    [Theory]
+    [InlineData("summary", "null")]
+    [InlineData("changeSummary", "null")]
+    [InlineData("details.preconditions", "[]")]
+    public async Task Omitting_a_field_does_not_erase_it_but_the_empty_value_does(string path, string empty)
+    {
+        var team = await CreateTeamAsync();
+        var versions = $"/api/v1/resources/{(await PublishAsync(team)).Draft.ResourceId}/versions";
+        var draft = await ReadDraftAsync(await CreateAsync(team, FullContent()).EnsureStatusAsync(HttpStatusCode.Created));
+        var name = path.Split('.')[^1];
+        async Task<JsonNode> SavedAsync() => JsonNode.Parse(await team.Author.Client.GetStringAsync(draft.Url))!["content"]!;
+        var before = await SavedAsync();
+
+        var absent = FullContent();
+        Assert.True(Parent(absent, path).Remove(name));
+        await AssertMissingAsync(CreateAsync(team, absent), $"initialVersion.{path}");
+        await AssertMissingAsync(team.Author.Client.PostAsJsonAsync(versions, absent), path);
+        await AssertMissingAsync(SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, absent, draft.ETag), path);
+        Assert.True(JsonNode.DeepEquals(before, await SavedAsync()));
+
+        var cleared = FullContent();
+        Parent(cleared, path)[name] = JsonNode.Parse(empty);
+        await CreateAsync(team, cleared).EnsureStatusAsync(HttpStatusCode.Created);
+        await team.Author.Client.PostAsJsonAsync(versions, cleared).EnsureStatusAsync(HttpStatusCode.Created);
+        await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, cleared, draft.ETag).EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Equal(empty, Parent(await SavedAsync(), path)[name]?.ToJsonString() ?? "null");
+    }
+
+    [Fact]
+    public async Task Omitting_the_parent_category_does_not_unlink_it_but_null_does()
+    {
+        var admin = await CreateEditorialAdminAsync();
+        var parent = await CreateCategoryAsync(admin);
+        var child = await CreateCategoryAsync(admin);
+        child = ReadCategory(await (await EditCategoryAsync(admin.Client, child.Id, child.ETag, parentId: parent.Id)
+            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync());
+
+        var absent = new { name = "x", slug = $"x-{Guid.NewGuid():N}", isPublishable = true };
+        await AssertMissingAsync(admin.Client.PostAsJsonAsync(Categories, absent), "parentCategoryId");
+        await AssertMissingAsync(
+            SendAsync(admin.Client, HttpMethod.Put, $"{Categories}/{child.Id}", absent, child.ETag), "parentCategoryId");
+        Assert.Equal(child, await FindCategoryAsync(admin, child.Id));
+
+        await EditCategoryAsync(admin.Client, child.Id, child.ETag, parentId: null).EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Null((await FindCategoryAsync(admin, child.Id)).ParentId);
+    }
+
+    [Fact]
+    public async Task Missing_fields_are_named_with_the_full_path_at_every_level()
+    {
+        var team = await CreateTeamAsync();
+        var draft = await CreateDraftAsync(team);
+
+        async Task AssertAsync(Action<JsonNode> change, params string[] fields)
+        {
+            var content = FullContent();
+            change(content);
+            await AssertMissingAsync(CreateAsync(team, content), [.. fields.Select(field => $"initialVersion.{field}")]);
+            await AssertMissingAsync(SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, content, draft.ETag), fields);
+        }
+
+        await AssertAsync(c => c.AsObject().Remove("sources"), "sources");
+        await AssertAsync(
+            c =>
+            {
+                foreach (var name in c.AsObject().Select(p => p.Key).Where(key => key != "details").ToList())
+                {
+                    c.AsObject().Remove(name);
+                }
+            },
+            "title", "summary", "language", "changeSummary", "origin", "aiAssisted", "sources", "termIds");
+        await AssertAsync(c => c["details"]!.AsObject().Remove("kind"), "details.kind");
+        await AssertAsync(
+            c => c["details"] = new JsonObject { ["kind"] = "test-case" },
+            "details.preconditions", "details.steps", "details.priority");
+        await AssertAsync(
+            c => c["details"]!["steps"]!.AsArray().Add(new JsonObject { ["order"] = 2 }),
+            "details.steps[1].action", "details.steps[1].expectedResult");
+        await AssertAsync(
+            c => c["sources"]!.AsArray().Add(new JsonObject { ["publisher"] = "x" }),
+            "sources[1].url", "sources[1].title", "sources[1].accessedAt");
+    }
+
     [Fact]
     public async Task Archived_term_is_accepted_only_where_the_resource_already_uses_it()
     {
@@ -1282,7 +1380,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var slug = $"h-{Guid.NewGuid():N}";
         await SendAsync(
                 team.Admin.Client, HttpMethod.Put, $"{Categories}/{team.CategoryId}",
-                new { name = slug, slug, isPublishable = false }, team.CategoryETag)
+                new { name = slug, slug, parentCategoryId = (string?)null, isPublishable = false }, team.CategoryETag)
             .EnsureStatusAsync(HttpStatusCode.OK);
         await AssertHiddenAsync(current);
     }
@@ -1499,7 +1597,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var slug = $"h-{Guid.NewGuid():N}";
         await SendAsync(
                 team.Admin.Client, HttpMethod.Put, $"{Categories}/{team.CategoryId}",
-                new { name = slug, slug, isPublishable = false }, team.CategoryETag)
+                new { name = slug, slug, parentCategoryId = (string?)null, isPublishable = false }, team.CategoryETag)
             .EnsureStatusAsync(HttpStatusCode.OK);
         await AssertAllAsync(HttpStatusCode.NotFound);
 
@@ -1912,7 +2010,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         var slug = $"h-{Guid.NewGuid():N}";
         await SendAsync(
                 team.Admin.Client, HttpMethod.Put, $"{Categories}/{team.CategoryId}",
-                new { name = slug, slug, isPublishable = false }, team.CategoryETag)
+                new { name = slug, slug, parentCategoryId = (string?)null, isPublishable = false }, team.CategoryETag)
             .EnsureStatusAsync(HttpStatusCode.OK);
         await AssertHiddenAsync(current);
     }
@@ -1954,7 +2052,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await anonymous.GetAsync("/api/v1/resources?q=a%00b").EnsureStatusAsync(HttpStatusCode.BadRequest);
         await team.Admin.Client.PostAsJsonAsync($"{url}/archive", new { justification = "a\0b" })
             .EnsureStatusAsync(HttpStatusCode.BadRequest);
-        await team.Admin.Client.PostAsJsonAsync(Categories, new { name = "a\0b", slug = "ab", isPublishable = true })
+        await team.Admin.Client.PostAsJsonAsync(Categories, new { name = "a\0b", slug = "ab", parentCategoryId = (string?)null, isPublishable = true })
             .EnsureStatusAsync(HttpStatusCode.BadRequest);
         await team.Admin.Client.DeleteAsync($"{url}/emergency-block?incidentReference=a%00b")
             .EnsureStatusAsync(HttpStatusCode.BadRequest);

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Testalume.Modules.Identity;
 
@@ -63,6 +65,46 @@ public sealed class ApiConventionTests(ApiFactory factory)
             .EnsureStatusAsync(HttpStatusCode.BadRequest);
 
         Assert.DoesNotContain(typeof(EmailRequest).Namespace!, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Every_body_names_all_the_missing_required_fields()
+    {
+        var user = await factory.CreateUserAsync();
+        var swagger = (await factory.CreateClient().GetFromJsonAsync<JsonNode>("/swagger/v1/swagger.json"))!;
+        var bodies = 0;
+        foreach (var (path, operations) in swagger["paths"]!.AsObject())
+        {
+            foreach (var (method, operation) in operations!.AsObject())
+            {
+                if (operation!["requestBody"]?["content"]!["application/json"]!["schema"] is not { } body)
+                {
+                    continue;
+                }
+
+                var reference = (body["allOf"]?[0] ?? body)["$ref"]!.GetValue<string>();
+                if (swagger["components"]!["schemas"]![reference.Split('/')[^1]]!["required"] is not JsonArray required)
+                {
+                    continue;
+                }
+
+                var url = path.Replace("{versionNumber}", "1").Replace("{moduleKey}", "test-case-library");
+                using var request = new HttpRequestMessage(
+                    new HttpMethod(method.ToUpperInvariant()), Regex.Replace(url, @"\{\w+\}", Guid.NewGuid().ToString()))
+                {
+                    Content = JsonContent.Create(new { })
+                };
+                var response = await (await user.Client.SendAsync(request)).Content.ReadAsStringAsync();
+
+                var errors = JsonNode.Parse(response)!["errors"];
+                Assert.True(errors is not null, $"{method} {path}: {response}");
+                Assert.Equal(required.Select(f => f!.GetValue<string>()).Order(), errors.AsObject().Select(e => e.Key).Order());
+                Assert.DoesNotContain("Testalume", response);
+                bodies++;
+            }
+        }
+
+        Assert.True(bodies > 15, $"{bodies}");
     }
 
     [Theory]

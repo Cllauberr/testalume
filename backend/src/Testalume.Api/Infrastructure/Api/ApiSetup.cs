@@ -20,6 +20,16 @@ public static class ApiSetup
                 options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
                 options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
                 options.JsonSerializerOptions.Converters.Add(new ExactEnumJsonConverterFactory());
+                options.JsonSerializerOptions.AddRequiredFields();
+            })
+            .ConfigureApiBehaviorOptions(options =>
+            {
+                var createResponse = options.InvalidModelStateResponseFactory;
+                options.InvalidModelStateResponseFactory = context =>
+                {
+                    RequiredFields.NameMissing(context);
+                    return createResponse(context);
+                };
             });
 
         services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDetailsDefaults.Apply);

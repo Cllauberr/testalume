@@ -82,13 +82,16 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
     {
         kind = "test-case",
         priority = "P2",
+        preconditions = Array.Empty<string>(),
         steps = new[] { new { order = 1, action = "a", expectedResult = "b" } }
     };
 
     private static object Content(object details, params string[] termIds) => new
     {
         title = "Item",
+        summary = (string?)null,
         language = "pt-BR",
+        changeSummary = (string?)null,
         origin = "Original",
         aiAssisted = false,
         sources = Array.Empty<object>(),
@@ -101,7 +104,7 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
         var admin = await (await factory.CreateUserAsync((Roles.EditorialAdmin, module))).EnableMfaAsync();
         var slug = $"c-{Guid.NewGuid():N}";
         var category = await (await admin.Client.PostAsJsonAsync(
-                $"/api/v1/taxonomies/{module}/categories", new { name = slug, slug, isPublishable = true })
+                $"/api/v1/taxonomies/{module}/categories", new { name = slug, slug, parentCategoryId = (string?)null, isPublishable = true })
             .EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync();
         return (await factory.CreateUserAsync((Roles.Contributor, module)), category.GetProperty("categoryId").GetString()!);
     }

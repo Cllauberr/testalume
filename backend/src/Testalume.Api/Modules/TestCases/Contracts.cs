@@ -20,8 +20,8 @@ public sealed record TestCaseStepDto
 /// <summary>Detalhes tipados da TestCase Library.</summary>
 public sealed record TestCaseDetailsDto : VersionDetailsDto, IValidatableObject
 {
-    [MaxLength(25)]
-    public IReadOnlyList<string> Preconditions { get; init; } = [];
+    [Required, MaxLength(25)]
+    public required IReadOnlyList<string> Preconditions { get; init; }
 
     [Required, MinLength(1), MaxLength(100)]
     public required IReadOnlyList<TestCaseStepDto> Steps { get; init; }
@@ -30,7 +30,7 @@ public sealed record TestCaseDetailsDto : VersionDetailsDto, IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Preconditions is null || Preconditions.Any(p => string.IsNullOrWhiteSpace(p) || p.Length > 1000))
+        if (Preconditions is not null && Preconditions.Any(p => string.IsNullOrWhiteSpace(p) || p.Length > 1000))
         {
             yield return new ValidationResult("Each precondition must have 1 to 1000 characters.", ["preconditions"]);
         }
