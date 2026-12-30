@@ -17,6 +17,7 @@ export function ContentFields({ content }: { content?: Content }) {
 
   return (
     <>
+      {content?.termIds.map((termId) => <input key={termId} type="hidden" name="termId" value={termId} />)}
       <label>
         Título
         <input name="title" maxLength={200} required defaultValue={content?.title} />

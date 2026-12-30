@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -59,10 +59,21 @@ async function signIn(page: Page, email: string) {
   await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
 }
 
-test("um caso de teste vai do rascunho à leitura pública", async ({ page }) => {
+async function call(request: APIRequestContext, method: string, url: string, token?: string, data?: unknown, ifMatch?: string) {
+  const response = await request.fetch(`http://localhost:5099/api/v1${url}`, {
+    method,
+    data,
+    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(ifMatch && { "If-Match": ifMatch }) },
+  });
+  expect(response.ok(), `${method} ${url}: ${response.status()}`).toBe(true);
+  return { body: await response.json(), etag: response.headers().etag };
+}
+
+test("um caso de teste vai do rascunho à leitura pública", async ({ page, request }) => {
   const [admin, author, reviewer] = ["admin", "author", "reviewer"].map((name) => `${name}-${run}@example.test`);
   const category = `Autenticação ${run}`;
   const title = `Bloqueio após tentativas ${run}`;
+  let apiRecoveryCode = "";
 
   for (const email of [admin, author, reviewer]) await register(page, email);
   grant(admin, "EditorialAdmin");
@@ -79,6 +90,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page }) =>
     const codes = page.getByRole("list", { name: "Códigos de recuperação" });
     await expect(codes).toBeVisible();
     const recoveryCode = await codes.locator("code").first().innerText();
+    apiRecoveryCode = await codes.locator("code").nth(1).innerText();
 
     // Um código errado invalida o desafio; um novo login precisa oferecer outro.
     async function passwordStep() {
@@ -127,6 +139,24 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page }) =>
     await page.getByRole("button", { name: "Criar rascunho" }).click();
     await expect(page.getByTestId("status")).toHaveText("Draft");
 
+    // A tela ainda não associa termos (R-21e): a API os põe no rascunho e a tela precisa preservá-los.
+    const draftUrl = new URL(page.url()).pathname.replace(/^\/author\/(.+)\/(\d+)$/, "/resources/$1/versions/$2");
+    const challenge = await call(request, "POST", "/identity/sessions", undefined, { email: admin, password });
+    const adminSession = await call(request, "POST", "/identity/sessions/mfa", undefined, {
+      challengeToken: challenge.body.challengeToken,
+      code: apiRecoveryCode,
+      method: "recoveryCode",
+    });
+    const termIds: string[] = [];
+    for (const type of ["Tag", "Technology"]) {
+      const term = { type, name: `${type} ${run}`, slug: `termo-${run}` };
+      termIds.push((await call(request, "POST", "/terms", adminSession.body.accessToken, term)).body.termId);
+    }
+    const token = (await call(request, "POST", "/identity/sessions", undefined, { email: author, password })).body.accessToken;
+    const draft = await call(request, "GET", draftUrl, token);
+    await call(request, "PUT", draftUrl, token, { ...draft.body.content, termIds }, draft.etag);
+    await page.reload();
+
     // Duas gravações seguidas confirmam que o ETag novo chega ao formulário.
     for (const summary of ["Primeira revisão", "Segunda revisão"]) {
       await page.getByRole("textbox", { name: "Resumo", exact: true }).fill(summary);
@@ -134,6 +164,10 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page }) =>
       await expect(page.getByRole("status")).toContainText("Rascunho salvo");
       await expect(page.getByRole("button", { name: "Salvar rascunho" })).toBeEnabled();
     }
+
+    const saved = (await call(request, "GET", draftUrl, token)).body.content;
+    expect(saved.summary).toBe("Segunda revisão");
+    expect([...saved.termIds].sort()).toEqual([...termIds].sort());
 
     await page.getByRole("button", { name: "Enviar para revisão" }).click();
     await expect(page.getByTestId("status")).toHaveText("InReview");

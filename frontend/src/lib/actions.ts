@@ -159,6 +159,7 @@ function content(data: FormData) {
         license: source("sourceLicense", index),
       }))
       .filter((item) => item.url || item.title),
+    termIds: data.getAll("termId").map(String),
   };
 }
 

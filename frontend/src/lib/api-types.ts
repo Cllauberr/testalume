@@ -694,6 +694,11 @@ export interface components {
             changeSummary?: string | null;
             details: components["schemas"]["VersionDetails"];
             sources?: components["schemas"]["Source"][];
+            /**
+             * @description Tags e tecnologias, sem ordem. Obrigatório para que esquecê-lo não apague os termos; sem termos, envie `[]`.
+             *     Termo inexistente responde 400. Termo arquivado só é aceito se alguma versão do mesmo recurso já o usa.
+             */
+            termIds: string[];
         };
         CreateResourceRequest: {
             moduleKey: components["schemas"]["ModuleKey"];
@@ -725,6 +730,8 @@ export interface components {
             name: string;
             slug: string;
         };
+        /** @description Termos da versão com o nome atual, inclusive os arquivados depois, em ordem de nome. */
+        VersionTerms: components["schemas"]["TermSummary"][];
         CreateTermRequest: {
             type: components["schemas"]["TermType"];
             name: string;
@@ -761,6 +768,7 @@ export interface components {
         ResourceResponse: components["schemas"]["ResourceListItemResponse"] & {
             details: components["schemas"]["VersionDetails"];
             sources: components["schemas"]["Source"][];
+            terms: components["schemas"]["VersionTerms"];
         };
         /** @description Sem identidade do revisor. */
         ReviewFeedback: {
@@ -775,6 +783,7 @@ export interface components {
             versionNumber: number;
             versionStatus: components["schemas"]["VersionStatus"];
             content: components["schemas"]["VersionContent"];
+            terms: components["schemas"]["VersionTerms"];
             updatedAt: components["schemas"]["Timestamp"];
             reviewFeedback: components["schemas"]["ReviewFeedback"][];
         };
@@ -814,6 +823,7 @@ export interface components {
             versionStatus: components["schemas"]["VersionStatus"];
             submittedAt: components["schemas"]["Timestamp"];
             content: components["schemas"]["VersionContent"];
+            terms: components["schemas"]["VersionTerms"];
             /** @description Calculado pelo servidor, considerando conflito; não expõe contribuidores. */
             canDecide: boolean;
         };
