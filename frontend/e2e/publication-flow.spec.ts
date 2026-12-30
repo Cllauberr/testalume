@@ -377,7 +377,7 @@ test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página d
   const token = await signInAsNewAdmin(page, request, `categories-${run}@example.test`);
   const categories = "/taxonomies/test-case-library/categories";
   const create = async (name: string, slug: string, parentCategoryId?: string) =>
-    (await call(request, "POST", categories, token, { name, slug, parentCategoryId, isPublishable: false })).body.categoryId;
+    (await call(request, "POST", categories, token, { name, slug, parentCategoryId, isPublishable: true })).body.categoryId;
   await createMany(100, (i) => create(`Lote ${i}`, `lote-${run}-${i}`));
   const parentId = await create(`Zona ${run}`, `zona-${run}`);
   await create(`Filha ${run}`, `filha-${run}`, parentId);
@@ -391,6 +391,9 @@ test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página d
   await page.reload();
   await expect(child.getByLabel("Nome")).toHaveValue(`Filha editada ${run}`);
   await expect(child.getByLabel("Categoria-pai")).toHaveValue(parentId);
+
+  await page.goto("/author/new");
+  await page.getByLabel("Categoria").selectOption({ label: `Zona ${run}` });
 });
 
 test("administrador cria, renomeia, arquiva e reativa termos", async ({ page, request }) => {
