@@ -268,7 +268,7 @@ public sealed record AppealResponse(
 
 public sealed record AvailabilityResponse(Guid ResourceId, Availability Availability, DateTimeOffset ChangedAt);
 
-public sealed class SearchQuery : PageQuery
+public sealed class SearchQuery : PageQuery, IValidatableObject
 {
     [MaxLength(100)]
     public string? Q { get; init; }
@@ -278,11 +278,23 @@ public sealed class SearchQuery : PageQuery
 
     public Guid? CategoryId { get; init; }
 
+    // Vetor, e não lista: a ligação da consulta não preenche uma lista que já tem valor inicial.
+    [MaxLength(5)]
+    public Guid[] TermId { get; init; } = [];
+
     [AllowedValues(null, "pt-BR", "en-US")]
     public string? Language { get; init; }
 
     [AllowedValues("updatedAtDesc", "titleAsc")]
     public string Sort { get; init; } = "updatedAtDesc";
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (TermId.Distinct().Count() != TermId.Length)
+        {
+            yield return new ValidationResult("Terms must not repeat.", [nameof(TermId)]);
+        }
+    }
 }
 
 public sealed class ContributionQuery : PageQuery

@@ -98,7 +98,7 @@ Editar os detalhes ou os termos troca também a `Revision` da versão, que gera 
 
 O público vê só a versão publicada vigente de recurso `Active` em categoria publicável. Estados e regras: [ADR-008](decisoes/ADR-008-nucleo-compartilhado.md). Quem pode o quê: [autorização](autorizacao.md).
 
-A busca pública procura o texto no título e no resumo, com filtros de módulo, categoria e idioma. **Previsto:** buscar também no conteúdo e por tag e tecnologia.
+A busca pública procura o texto no título e no resumo, com filtros de módulo, categoria, idioma e termos (tag e tecnologia). Com vários termos, o recurso precisa ter todos. **Previsto:** buscar o texto também no conteúdo, nas tags e nas tecnologias.
 
 ## Conta e sessão
 

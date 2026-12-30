@@ -29,6 +29,11 @@ public sealed class PublicCatalogService(TestalumeDbContext context, ContentMapp
             rows = rows.Where(x => x.Resource.CategoryId == category);
         }
 
+        foreach (var termId in query.TermId)
+        {
+            rows = rows.Where(x => x.Version.Terms.Any(t => t.Id == termId));
+        }
+
         if (query.Language is { } language)
         {
             rows = rows.Where(x => x.Version.Language == language);
