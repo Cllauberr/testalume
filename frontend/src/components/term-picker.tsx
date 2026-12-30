@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { components } from "@/lib/api-types";
-import { TERM_TYPES } from "@/lib/term-types";
+import { MAX_TERMS, TERM_TYPES } from "@/lib/term-types";
 
 type Term = components["schemas"]["TermSummary"];
 
@@ -16,7 +16,7 @@ export function TermPicker({ active, used }: { active: Term[]; used: Term[] }) {
 
   return (
     <div className="stack">
-      <p className="muted">Escolha até 20 termos, somando tags e tecnologias.</p>
+      <p className="muted">Escolha até {MAX_TERMS} termos, somando tags e tecnologias.</p>
       {TERM_TYPES.map(({ type, plural }) => (
         <TermGroup
           key={type}
@@ -75,6 +75,8 @@ function TermGroup({ legend, active, archived, used }: { legend: string; active:
               onChange={(event) => setChoices(new Map(choices).set(term.termId, event.target.checked))}
             />
             {term.label}
+            {/* O nome vai junto porque, se o termo for arquivado, a API não o informa mais. */}
+            {choices.get(term.termId) && <input type="hidden" name="termName" value={term.name} />}
           </label>
         ))}
       </div>

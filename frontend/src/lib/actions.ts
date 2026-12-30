@@ -3,9 +3,10 @@
 // O Next valida a origem das Server Actions; com cookie SameSite isso protege contra CSRF.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { api, id, versionNumber, type ApiResult, type Schemas } from "./api";
+import { api, id, loadActiveTerms, versionNumber, type ApiResult, type Schemas } from "./api";
 import type { FormState } from "./form-state";
 import { createSession, destroySession } from "./session";
+import { MAX_TERMS } from "./term-types";
 
 const MODULE = "test-case-library";
 
@@ -163,19 +164,48 @@ function content(data: FormData) {
   };
 }
 
+function tooManyTerms(data: FormData): FormState | null {
+  const count = data.getAll("termId").length;
+  return count > MAX_TERMS
+    ? { error: `Escolha no máximo ${MAX_TERMS} termos, somando tags e tecnologias. Você marcou ${count}.` }
+    : null;
+}
+
+/** Explica a recusa causada por termos arquivados depois que a tela abriu. `kept` são os que a versão já usa. */
+async function contentFailure(
+  result: Extract<ApiResult<unknown>, { ok: false }>,
+  data: FormData,
+  kept: Schemas["TermSummary"][] = [],
+): Promise<FormState> {
+  // Erro em campo vem em `errors`; a recusa de um termo, não.
+  if (result.status !== 400 || result.problem.errors) return failure(result);
+  const allowed = new Set([...(await loadActiveTerms()), ...kept].map((term) => term.termId));
+  const names = data.getAll("termName");
+  const archived = data.getAll("termId").flatMap((termId, index) => (allowed.has(String(termId)) ? [] : [names[index]]));
+  if (archived.length === 0) return failure(result);
+  return { error: `Estes termos foram arquivados e não podem mais ser escolhidos: ${archived.join(", ")}. Desmarque-os e salve de novo.` };
+}
+
 export async function createResource(_: FormState, data: FormData): Promise<FormState> {
+  const excess = tooManyTerms(data);
+  if (excess) return excess;
   const result = await api<Schemas["VersionResponse"]>("/api/v1/resources", {
     method: "POST",
     body: { moduleKey: MODULE, categoryId: text(data, "categoryId"), initialVersion: content(data) },
   });
-  if (!result.ok) return failure(result);
+  if (!result.ok) return contentFailure(result, data);
   redirect(`/author/${result.data.resourceId}/${result.data.versionNumber}`);
 }
 
 export async function saveDraft(_: FormState, data: FormData): Promise<FormState> {
+  const excess = tooManyTerms(data);
+  if (excess) return excess;
   const path = `/api/v1/resources/${id(data.get("resourceId"))}/versions/${versionNumber(data.get("versionNumber"))}`;
   const result = await api(path, { method: "PUT", ifMatch: text(data, "etag"), body: content(data) });
-  if (!result.ok) return failure(result);
+  if (!result.ok) {
+    const current = await api<Schemas["VersionResponse"]>(path);
+    return contentFailure(result, data, current.ok ? current.data.terms : []);
+  }
   revalidatePath("/author", "layout");
   return { message: "Rascunho salvo." };
 }

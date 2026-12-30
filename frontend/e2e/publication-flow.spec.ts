@@ -287,6 +287,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
   await createMany(20, (i) => create("Tag", `Escolha ${String(i).padStart(2, "0")} ${run}`, `escolha-${run}-${i}`));
   const far = await create("Tag", `Última opção ${run}`, `ultima-${run}`);
   const technology = await create("Technology", `Escolhida ${run}`, `escolhida-${run}`);
+  const late = await create("Technology", `Arquivada depois ${run}`, `arquivada-depois-${run}`);
   const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
     name: `Escolha ${run}`,
     slug: `escolha-${run}`,
@@ -334,7 +335,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
     await expect(tags.getByRole("checkbox")).toHaveCount(21);
     for (const option of (await tags.getByRole("checkbox").all()).slice(0, 19)) await option.check();
     await save.click();
-    await expect(alert).toContainText("Revise os dados informados");
+    await expect(alert).toHaveText("Escolha no máximo 20 termos, somando tags e tecnologias. Você marcou 21.");
     await expect(tags.getByRole("checkbox", { checked: true })).toHaveCount(20);
     await expect(page.getByLabel(technology.name)).toBeChecked();
 
@@ -353,6 +354,31 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
     await expect(alert).toContainText("Recarregue a página");
     await expect(tags.getByRole("checkbox").first()).toBeChecked();
     await expect(farTag).not.toBeChecked();
+  });
+
+  await test.step("termo arquivado com a tela aberta é recusado pelo nome", async () => {
+    await page.reload();
+    await page.getByLabel(late.name).check();
+    await archive(request, token, late);
+    await save.click();
+    await expect(alert).toHaveText(
+      `Estes termos foram arquivados e não podem mais ser escolhidos: ${late.name}. Desmarque-os e salve de novo.`,
+    );
+    await page.getByLabel(late.name).uncheck();
+    await save.click();
+    await expect(page.getByRole("status")).toContainText("Rascunho salvo");
+
+    const other = await create("Technology", `Arquivada na criação ${run}`, `arquivada-na-criacao-${run}`);
+    await page.goto("/author/new");
+    await page.getByLabel("Categoria").selectOption(categoryId);
+    await page.getByLabel("Título", { exact: true }).fill(`Recusado ${run}`);
+    await page.getByLabel("Ação 1").fill("Agir");
+    await page.getByLabel("Resultado esperado 1").fill("Resultado");
+    await page.getByLabel(other.name).check();
+    await archive(request, token, other);
+    await page.getByRole("button", { name: "Criar rascunho" }).click();
+    await expect(alert).toContainText(`não podem mais ser escolhidos: ${other.name}.`);
+    await page.goto(`/author/${resourceId}/1`);
   });
 
   await test.step("termo arquivado fica até o autor removê-lo", async () => {
