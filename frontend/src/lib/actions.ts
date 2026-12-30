@@ -272,6 +272,43 @@ export async function decideAppeal(_: FormState, data: FormData): Promise<FormSt
   return { message: "Apelação decidida." };
 }
 
+function waitTime(seconds: number): string {
+  const [value, unit] = seconds > 3600 ? [seconds / 3600, "hour"] : [seconds / 60, "minute"];
+  return new Intl.NumberFormat("pt-BR", { style: "unit", unit, unitDisplay: "long" }).format(Math.ceil(value));
+}
+
+export async function reportResource(_: FormState, data: FormData): Promise<FormState> {
+  const result = await api(`/api/v1/resources/${id(data.get("resourceId"))}/reports`, {
+    method: "POST",
+    body: { reason: text(data, "reason"), comment: text(data, "comment") },
+  });
+  if (result.ok) return { message: "Aviso enviado para a equipe de revisão. Obrigado!" };
+  const wait = result.retryAfter ? `em cerca de ${waitTime(result.retryAfter)}` : "mais tarde";
+  const messages: Record<number, string> = {
+    400: "Escolha um motivo e explique o que está errado em até 1.000 caracteres.",
+    404: "Este conteúdo não está mais disponível, então o aviso não foi enviado.",
+    409: "Você já tem um aviso aberto sobre este conteúdo. Aguarde a equipe de revisão encerrá-lo para enviar outro.",
+    429: `Você atingiu o limite de avisos por conta em 24 horas. Tente de novo ${wait}.`,
+  };
+  const error = messages[result.status];
+  return error ? { error } : failure(result);
+}
+
+export async function resolveReport(_: FormState, data: FormData): Promise<FormState> {
+  const result = await api(`/api/v1/moderation/reports/${id(data.get("reportId"))}/resolution`, {
+    method: "POST",
+    body: { resolution: text(data, "resolution"), note: text(data, "note") || null },
+  });
+  if (result.ok) redirect("/review/reports?resolved=1");
+  const messages: Record<number, string> = {
+    403: "Quem enviou o aviso ou é autor do conteúdo não pode encerrá-lo. Deixe para outra pessoa da equipe.",
+    404: "Este aviso não existe ou você não tem mais acesso a ele.",
+    409: "Este aviso já foi encerrado por outra pessoa. Recarregue a página para atualizar a fila.",
+  };
+  const error = messages[result.status];
+  return error ? { error } : failure(result);
+}
+
 export async function changeAvailability(_: FormState, data: FormData): Promise<FormState> {
   const resource = `/api/v1/resources/${id(data.get("resourceId"))}`;
   const justification = text(data, "justification");

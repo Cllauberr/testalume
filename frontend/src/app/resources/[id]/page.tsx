@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { ContentView } from "@/components/content-view";
-import { changeAvailability } from "@/lib/actions";
+import { changeAvailability, reportResource } from "@/lib/actions";
 import { getMe, hasRole, id, load, type Schemas } from "@/lib/api";
+import { REPORT_REASONS } from "@/lib/report-reasons";
 
 export default async function ResourcePage({ params }: PageProps<"/resources/[id]">) {
   const resourceId = id((await params).id);
@@ -19,6 +21,30 @@ export default async function ResourcePage({ params }: PageProps<"/resources/[id
       </p>
       {data.version.summary && <p>{data.version.summary}</p>}
       <ContentView details={data.details} sources={data.sources} terms={data.terms} linkTerms />
+
+      <section className="card stack">
+        <h2>Encontrou um erro neste conteúdo?</h2>
+        {me ? (
+          <ActionForm action={reportResource} submit="Enviar aviso">
+            <input type="hidden" name="resourceId" value={resourceId} />
+            <label>
+              Motivo do aviso
+              <select name="reason">
+                {Object.entries(REPORT_REASONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label>
+              O que está errado
+              <textarea name="comment" required maxLength={1000} aria-describedby="ajuda-aviso" />
+            </label>
+            <p id="ajuda-aviso" className="muted">
+              Não inclua dados pessoais, seus ou de outras pessoas. A equipe de revisão lê o aviso, mas não vê quem o enviou.
+            </p>
+          </ActionForm>
+        ) : (
+          <p><Link href="/login">Entre</Link> ou <Link href="/register">crie uma conta</Link> para avisar a equipe de revisão.</p>
+        )}
+      </section>
 
       {hasRole(me, "EditorialAdmin") && (
         <section className="card">

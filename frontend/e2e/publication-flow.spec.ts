@@ -728,6 +728,162 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
   });
 });
 
+test("avisar conteúdo incorreto e encerrar o aviso na fila", async ({ page, request, browser }) => {
+  const [admin, reviewer, member] = ["report-admin", "report-reviewer", "report-member"].map((name) => `${name}-${run}@example.test`);
+  const adminApi = await signInAsNewAdmin(page, request, admin);
+  const adminCookies = await page.context().cookies();
+  grant(admin, "Contributor");
+  for (const email of [reviewer, member]) await register(page, email);
+  grant(reviewer, "Reviewer");
+  const [reviewerApi, memberApi] = await Promise.all([reviewer, member].map(async (email) =>
+    (await call(request, "POST", "/identity/sessions", undefined, { email, password })).body.accessToken as string));
+  const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", adminApi, {
+    name: `Avisos ${run}`,
+    slug: `avisos-${run}`,
+    parentCategoryId: null,
+    isPublishable: true,
+  })).body;
+  const resources: string[] = [];
+  await createMany(12, async (i) => {
+    const initialVersion = caseContent(`Avisado ${String(i).padStart(2, "0")} ${run}`);
+    const version = await call(request, "POST", "/resources", adminApi, { moduleKey: "test-case-library", categoryId, initialVersion });
+    await publishVersion(request, adminApi, reviewerApi, version);
+    resources[i] = version.body.resourceId;
+  });
+  const [reported, , , , , , , , , , blocked, removed] = resources;
+
+  const comment = page.getByLabel("O que está errado");
+  const send = page.getByRole("button", { name: "Enviar aviso" });
+  const alert = page.locator("form").getByRole("alert");
+  const typed = `<b>Passo 1</b> ${"x".repeat(300)}\nfalta a senha`;
+  const publicView = async () => {
+    const { body, etag } = await call(request, "GET", `/resources/${reported}`);
+    return { body, etag };
+  };
+
+  await test.step("visitante vê o convite para entrar, não o formulário", async () => {
+    await page.context().clearCookies();
+    await page.goto(`/resources/${reported}`);
+    const invite = page.getByRole("main");
+    await expect(invite.getByRole("link", { name: "Entre" })).toHaveAttribute("href", "/login");
+    await expect(invite.getByRole("link", { name: "crie uma conta" })).toHaveAttribute("href", "/register");
+    await expect(comment).toHaveCount(0);
+    await page.goto("/review/reports");
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  await test.step("conta comum avisa, mas não acessa a fila", async () => {
+    await signIn(page, member);
+    await expect(page.getByRole("link", { name: "Avisos" })).toHaveCount(0);
+    await page.goto("/review/reports");
+    await expect(page.getByRole("alert").filter({ hasText: "Você não tem acesso" })).toBeVisible();
+
+    await page.goto(`/resources/${reported}`);
+    await expect(comment).toHaveAccessibleDescription(/Não inclua dados pessoais/);
+    await comment.fill("   ");
+    await send.click();
+    await expect(alert).toHaveText("Escolha um motivo e explique o que está errado em até 1.000 caracteres.");
+    await page.getByLabel("Motivo do aviso").selectOption({ label: "Conteúdo desatualizado" });
+    await comment.fill(typed);
+    await send.click();
+    await expect(page.getByRole("status")).toContainText("Aviso enviado");
+  });
+
+  await test.step("aviso repetido, limite e conteúdo fora do ar explicam a recusa e mantêm o texto", async () => {
+    await page.reload();
+    await comment.fill("Outro texto");
+    await send.click();
+    await expect(alert).toHaveText(/^Você já tem um aviso aberto sobre este conteúdo\. .+ para enviar outro\.$/);
+    await expect(comment).toHaveValue("Outro texto");
+
+    for (const resourceId of resources.slice(1, 10)) {
+      await call(request, "POST", `/resources/${resourceId}/reports`, memberApi, { reason: "Other", comment: "Aviso" });
+    }
+    await page.goto(`/resources/${blocked}`);
+    await comment.fill("Além do limite");
+    await send.click();
+    await expect(alert).toHaveText("Você atingiu o limite de avisos por conta em 24 horas. Tente de novo em cerca de 24 horas.");
+    await expect(comment).toHaveValue("Além do limite");
+
+    await page.goto(`/resources/${removed}`);
+    await call(request, "POST", `/resources/${removed}/archive`, adminApi, { justification: "Teste" });
+    await comment.fill("Tarde demais");
+    await send.click();
+    await expect(alert).toHaveText("Este conteúdo não está mais disponível, então o aviso não foi enviado.");
+    await expect(comment).toHaveValue("Tarde demais");
+  });
+
+  const second = await call(request, "POST", `/resources/${reported}/versions`, adminApi, caseContent(`Corrigido ${run}`));
+  await publishVersion(request, adminApi, reviewerApi, second);
+  const before = await publicView();
+  const report = (tab: Page, index: number) =>
+    tab.getByRole("main").getByRole("listitem").filter({ hasText: `Avisado ${String(index).padStart(2, "0")} ${run}` });
+  const close = (tab: Page, index: number) => report(tab, index).getByRole("button", { name: "Encerrar aviso" }).click();
+
+  await test.step("revisor vê o aviso como texto, sem saber quem avisou, e o encerra", async () => {
+    await signIn(page, reviewer);
+    await page.getByRole("link", { name: "Avisos" }).click();
+    const first = report(page, 0);
+    await expect(first).toContainText("Conteúdo desatualizado");
+    await expect(first).toContainText("versão avisada: 1 · última versão publicada: 2");
+    await expect(first).toContainText("<b>Passo 1</b>");
+    await expect(first.locator("b")).toHaveCount(0);
+    await expect(first.getByRole("link")).toHaveAttribute("href", `/resources/${reported}`);
+    await expect(page.getByText("Se o link disser “Não encontrado”, o conteúdo saiu do ar")).toBeVisible();
+    expect(await page.content()).not.toContain(member);
+
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expectNoSideScroll(page);
+    await page.setViewportSize(size);
+
+    await close(page, 0);
+    await expect(page.getByRole("status")).toContainText("Aviso encerrado");
+    await expect(first).toHaveCount(0);
+    await report(page, 1).getByLabel("Resultado").selectOption({ label: "Descartar" });
+    await close(page, 1);
+    await expect(report(page, 1)).toHaveCount(0);
+    expect(await publicView()).toEqual(before);
+  });
+
+  await test.step("aviso já encerrado ou inexistente explica a recusa e mantém a nota", async () => {
+    const reportId = await report(page, 2).locator('input[name="reportId"]').inputValue();
+    await call(request, "POST", `/moderation/reports/${reportId}/resolution`, reviewerApi, { resolution: "Dismissed" });
+    await report(page, 2).getByLabel("Nota (opcional)").fill("Minha nota");
+    await close(page, 2);
+    await expect(report(page, 2).getByRole("alert")).toContainText("já foi encerrado por outra pessoa");
+    await expect(report(page, 2).getByLabel("Nota (opcional)")).toHaveValue("Minha nota");
+
+    await report(page, 3).locator('input[name="reportId"]').evaluate((input: HTMLInputElement) => (input.value = crypto.randomUUID()));
+    await close(page, 3);
+    await expect(report(page, 3).getByRole("alert")).toHaveText("Este aviso não existe ou você não tem mais acesso a ele.");
+  });
+
+  await test.step("sem JavaScript, avisar e encerrar funcionam; quem avisou não encerra, nem o autor", async () => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL: "http://localhost:3099" });
+    const tab = await context.newPage();
+    await signIn(tab, reviewer);
+    await tab.goto(`/resources/${blocked}`);
+    await tab.getByLabel("O que está errado").fill("Sem script");
+    await tab.getByRole("button", { name: "Enviar aviso" }).click();
+    await expect(tab.getByRole("status")).toContainText("Aviso enviado");
+
+    await tab.goto("/review/reports");
+    await close(tab, 10);
+    await expect(report(tab, 10).getByRole("alert")).toContainText("Quem enviou o aviso ou é autor do conteúdo não pode encerrá-lo");
+    await close(tab, 4);
+    await expect(tab.getByRole("status")).toContainText("Aviso encerrado");
+    await expect(report(tab, 4)).toHaveCount(0);
+    await context.close();
+
+    await page.context().clearCookies();
+    await page.context().addCookies(adminCookies);
+    await page.goto("/review/reports");
+    await close(page, 5);
+    await expect(report(page, 5).getByRole("alert")).toContainText("Quem enviou o aviso ou é autor do conteúdo não pode encerrá-lo");
+  });
+});
+
 test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página de categorias", async ({ page, request }) => {
   const token = await signInAsNewAdmin(page, request, `categories-${run}@example.test`);
   const categories = "/taxonomies/test-case-library/categories";

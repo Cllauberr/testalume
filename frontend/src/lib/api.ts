@@ -9,7 +9,7 @@ export type Me = Schemas["MeResponse"];
 
 export type ApiResult<T> =
   | { ok: true; status: number; data: T; etag: string | null }
-  | { ok: false; status: number; problem: Partial<Schemas["ProblemDetails"]> };
+  | { ok: false; status: number; problem: Partial<Schemas["ProblemDetails"]>; retryAfter: number };
 
 type Options = {
   method?: "GET" | "POST" | "PUT" | "DELETE";
@@ -36,7 +36,12 @@ export async function api<T>(path: string, options: Options = {}): Promise<ApiRe
 
   return response.ok
     ? { ok: true, status: response.status, data: json as T, etag: response.headers.get("etag") }
-    : { ok: false, status: response.status, problem: json ?? {} };
+    : {
+        ok: false,
+        status: response.status,
+        problem: json ?? {},
+        retryAfter: Number(response.headers.get("retry-after")) || 0,
+      };
 }
 
 /** Leitura para páginas: trata sessão ausente, recurso oculto e falhas inesperadas. */

@@ -21,6 +21,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <Link href="/" className="font-semibold">TESTALUME</Link>
             {hasRole(me, "Contributor") && <Link href="/author">Minhas contribuições</Link>}
             {hasRole(me, "Reviewer", "EditorialAdmin") && <Link href="/review">Revisão</Link>}
+            {hasRole(me, "Reviewer", "EditorialAdmin") && <Link href="/review/reports">Avisos</Link>}
             {hasRole(me, "EditorialAdmin") && <Link href="/admin/categories">Categorias</Link>}
             {hasRole(me, "EditorialAdmin") && <Link href="/admin/terms">Tags, tecnologias e fornecedores</Link>}
             <span className="flex-1" />
