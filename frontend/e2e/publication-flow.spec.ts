@@ -129,6 +129,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     }
   });
 
+  let versionPage = "";
   await test.step("autor cria e envia o rascunho", async () => {
     await signIn(page, author);
     await page.goto("/author/new");
@@ -138,6 +139,8 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByLabel("Resultado esperado 1").fill("O acesso fica bloqueado por cinco minutos");
     await page.getByRole("button", { name: "Criar rascunho" }).click();
     await expect(page.getByTestId("status")).toHaveText("Draft");
+
+    versionPage = page.url();
 
     // A tela ainda não associa termos: a API os põe no rascunho e a tela precisa preservá-los.
     const draftUrl = new URL(page.url()).pathname.replace(/^\/author\/(.+)\/(\d+)$/, "/resources/$1/versions/$2");
@@ -165,6 +168,16 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
       await expect(page.getByRole("button", { name: "Salvar rascunho" })).toBeEnabled();
     }
 
+    await page.getByRole("button", { name: "Adicionar fonte" }).click();
+    await page.getByLabel("URL da fonte 1").fill("https://example.test/fonte");
+    await page.getByLabel("Título da fonte 1").fill("Fonte do caso");
+    await page.getByRole("button", { name: "Salvar rascunho" }).click();
+    await expect(async () => {
+      const { sources } = (await call(request, "GET", draftUrl, token)).body.content;
+      expect(sources).toMatchObject([{ url: "https://example.test/fonte", title: "Fonte do caso" }]);
+    }).toPass({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Salvar rascunho" })).toBeEnabled();
+
     const saved = (await call(request, "GET", draftUrl, token)).body.content;
     expect(saved.summary).toBe("Segunda revisão");
     expect([...saved.termIds].sort()).toEqual([...termIds].sort());
@@ -179,6 +192,19 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByRole("link", { name: title }).click();
     await page.getByRole("button", { name: "Aprovar e publicar" }).click();
     await expect(page.getByRole("status")).toContainText("Decisão registrada");
+  });
+
+  await test.step("autor abre nova versão com a fonte e a remove", async () => {
+    await signIn(page, author);
+    await page.goto(versionPage);
+    await page.getByRole("button", { name: "Criar nova versão" }).click();
+    await expect(page.getByLabel("URL da fonte 1")).toHaveValue("https://example.test/fonte");
+    await page.getByRole("button", { name: "Remover fonte 1" }).click();
+    await page.getByRole("button", { name: "Salvar rascunho" }).click();
+    await expect(page.getByRole("status")).toContainText("Rascunho salvo");
+    await page.reload();
+    await expect(page.getByTestId("status")).toHaveText("Draft");
+    await expect(page.getByLabel("URL da fonte 1")).toHaveCount(0);
   });
 
   await test.step("visitante encontra o caso, sem tokens no navegador", async () => {
