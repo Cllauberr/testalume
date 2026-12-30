@@ -11,7 +11,7 @@ const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "
 
 /**
  * `active` são os termos que podem ser escolhidos; `used`, os já escolhidos, que podem incluir arquivados.
- * `sendNames` envia também o nome de cada escolhido, em `termName`, na ordem de `termId`.
+ * `sendNames` envia também o nome de cada opção, em `termName:<termId>`.
  */
 export function TermPicker({ active, used, hint, sendNames = false }: { active: Term[]; used: Term[]; hint: string; sendNames?: boolean }) {
   const activeIds = new Set(active.map((term) => term.termId));
@@ -91,7 +91,7 @@ function TermGroup({
               onChange={(event) => setChoices(new Map(choices).set(term.termId, event.target.checked))}
             />
             {term.label}
-            {sendNames && choices.get(term.termId) && <input type="hidden" name="termName" value={term.name} />}
+            {sendNames && <input type="hidden" name={`termName:${term.termId}`} value={term.name} />}
           </label>
         ))}
       </div>

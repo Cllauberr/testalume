@@ -366,7 +366,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
     await archive(request, token, late);
     await save.click();
     await expect(alert).toHaveText(
-      `Estes termos foram arquivados e não podem mais ser escolhidos: ${late.name}. Desmarque-os e salve de novo.`,
+      `Estes termos foram arquivados: ${late.name}. Só continua valendo o que alguma versão deste caso já usa; desmarque os outros e salve de novo.`,
     );
     await page.getByLabel(late.name).uncheck();
     await save.click();
@@ -381,7 +381,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
     await page.getByLabel(other.name).check();
     await archive(request, token, other);
     await page.getByRole("button", { name: "Criar rascunho" }).click();
-    await expect(alert).toContainText(`não podem mais ser escolhidos: ${other.name}.`);
+    await expect(alert).toContainText(`Estes termos foram arquivados: ${other.name}.`);
     await page.goto(`/author/${resourceId}/1`);
   });
 
@@ -408,7 +408,7 @@ test("sem JavaScript, o autor se cadastra, entra, cria e salva; envio de outro s
   // Tecnologias, porque sem JavaScript só aparecem os 20 primeiros termos, e os outros testes criam muitas tags.
   const create = async (name: string) =>
     (await call(request, "POST", "/terms", token, { type: "Technology", name: `${name} ${run}`, slug: `${name.toLowerCase()}-${run}` })).body;
-  const kept = await create("Mantida");
+  const [archived, kept] = [await create("Antiga"), await create("Mantida")];
   const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
     name: `Sem script ${run}`,
     slug: `sem-script-${run}`,
@@ -451,6 +451,14 @@ test("sem JavaScript, o autor se cadastra, entra, cria e salva; envio de outro s
     };
     expect(await resend("http://localhost:3099")).toBe(200);
     for (const origin of ["http://outro.test", "null"]) expect(await resend(origin), origin).toBe(500);
+  });
+
+  await test.step("a recusa cita o termo arquivado, não outro escolhido", async () => {
+    await tab.goto(tab.url());
+    await tab.getByLabel(archived.name).check();
+    await archive(request, token, archived);
+    await save.click();
+    await expect(tab.locator("form").getByRole("alert")).toContainText(`Estes termos foram arquivados: ${archived.name}.`);
   });
 
   await test.step("o endereço da página não vai para outros sites", async () => {
@@ -515,7 +523,7 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
     await expect(results).toHaveText([`Especial ${run}`]);
     await expect(filters.getByRole("listitem")).toHaveCount(2);
     expect(query().getAll("termId").sort()).toEqual([common.termId, rare.termId].sort());
-    expect(query().has("termName")).toBe(false);
+    expect([...new Set(query().keys())].sort()).toEqual(["q", "termId"]);
   });
 
   await test.step("o filtro se mantém ao paginar; mudar a busca volta à primeira página", async () => {

@@ -171,7 +171,10 @@ function tooManyTerms(data: FormData): FormState | null {
     : null;
 }
 
-/** Explica a recusa causada por termos arquivados depois que a tela abriu. `kept` são os que a versão já usa. */
+/**
+ * Explica a recusa causada por termos arquivados depois que a tela abriu. `kept` são os que a versão já usa.
+ * Outra versão do recurso pode usar um dos citados, e a API o aceitaria: a mensagem não diz qual foi recusado.
+ */
 async function contentFailure(
   result: Extract<ApiResult<unknown>, { ok: false }>,
   data: FormData,
@@ -180,10 +183,12 @@ async function contentFailure(
   // Erro em campo vem em `errors`; a recusa de um termo, não.
   if (result.status !== 400 || result.problem.errors) return failure(result);
   const allowed = new Set([...(await loadActiveTerms()), ...kept].map((term) => term.termId));
-  const names = data.getAll("termName");
-  const archived = data.getAll("termId").flatMap((termId, index) => (allowed.has(String(termId)) ? [] : [names[index]]));
+  const archived = data.getAll("termId").map(String).filter((termId) => !allowed.has(termId));
   if (archived.length === 0) return failure(result);
-  return { error: `Estes termos foram arquivados e não podem mais ser escolhidos: ${archived.join(", ")}. Desmarque-os e salve de novo.` };
+  const names = archived.map((termId) => text(data, `termName:${termId}`)).join(", ");
+  return {
+    error: `Estes termos foram arquivados: ${names}. Só continua valendo o que alguma versão deste caso já usa; desmarque os outros e salve de novo.`,
+  };
 }
 
 export async function createResource(_: FormState, data: FormData): Promise<FormState> {
