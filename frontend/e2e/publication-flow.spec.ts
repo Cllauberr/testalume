@@ -117,11 +117,22 @@ async function call(request: APIRequestContext, method: string, url: string, tok
   return { body: await response.json(), etag: response.headers().etag };
 }
 
+/** Caminho na API da versão aberta em `/author/<recurso>/<versão>`. */
+function versionUrl(page: Page): string {
+  return new URL(page.url()).pathname.replace(/^\/author\/(.+)\/(\d+)$/, "/resources/$1/versions/$2");
+}
+
+async function archive(request: APIRequestContext, token: string, term: { termId: string; name: string; slug: string; etag: string }) {
+  await call(request, "PUT", `/terms/${term.termId}`, token, { name: term.name, slug: term.slug, isActive: false }, term.etag);
+}
+
 test("um caso de teste vai do rascunho à leitura pública", async ({ page, request }) => {
   const [admin, author, reviewer] = ["admin", "author", "reviewer"].map((name) => `${name}-${run}@example.test`);
   const category = `Autenticação ${run}`;
   const title = `Bloqueio após tentativas ${run}`;
-  let apiRecoveryCode = "";
+  const [tag, technology] = [`Tag ${run}`, `Technology ${run}`];
+  let taxonomyToken = "";
+  const terms: { termId: string; name: string; slug: string; etag: string }[] = [];
 
   for (const email of [admin, author, reviewer]) await register(page, email);
   grant(admin, "EditorialAdmin");
@@ -131,7 +142,10 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
   await test.step("administrador ativa o segundo fator e cria a categoria", async () => {
     await signIn(page, admin);
     const [recoveryCode, apiCode] = await enableMfa(page);
-    apiRecoveryCode = apiCode;
+    taxonomyToken = await adminToken(request, admin, apiCode);
+    for (const [type, name] of [["Tag", tag], ["Technology", technology]]) {
+      terms.push((await call(request, "POST", "/terms", taxonomyToken, { type, name, slug: `termo-${run}` })).body);
+    }
 
     // Um código errado invalida o desafio; um novo login precisa oferecer outro.
     await page.context().clearCookies();
@@ -161,6 +175,8 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
   });
 
   let versionPage = "";
+  let token = "";
+  const termIds = () => terms.map((term) => term.termId).sort();
   await test.step("autor cria e envia o rascunho", async () => {
     await signIn(page, author);
     await page.goto("/author/new");
@@ -168,23 +184,17 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByLabel("Título", { exact: true }).fill(title);
     await page.getByLabel("Ação 1").fill("Errar a senha cinco vezes");
     await page.getByLabel("Resultado esperado 1").fill("O acesso fica bloqueado por cinco minutos");
+    await page.getByRole("group", { name: "Tags" }).getByLabel(tag).check();
+    await page.getByRole("group", { name: "Tecnologias" }).getByLabel(technology).check();
     await page.getByRole("button", { name: "Criar rascunho" }).click();
     await expect(page.getByTestId("status")).toHaveText("Draft");
+    await expect(page.getByLabel(tag)).toBeChecked();
+    await expect(page.getByLabel(technology)).toBeChecked();
 
     versionPage = page.url();
 
-    // A tela ainda não associa termos: a API os põe no rascunho e a tela precisa preservá-los.
-    const draftUrl = new URL(page.url()).pathname.replace(/^\/author\/(.+)\/(\d+)$/, "/resources/$1/versions/$2");
-    const taxonomyToken = await adminToken(request, admin, apiRecoveryCode);
-    const termIds: string[] = [];
-    for (const type of ["Tag", "Technology"]) {
-      const term = { type, name: `${type} ${run}`, slug: `termo-${run}` };
-      termIds.push((await call(request, "POST", "/terms", taxonomyToken, term)).body.termId);
-    }
-    const token = (await call(request, "POST", "/identity/sessions", undefined, { email: author, password })).body.accessToken;
-    const draft = await call(request, "GET", draftUrl, token);
-    await call(request, "PUT", draftUrl, token, { ...draft.body.content, termIds }, draft.etag);
-    await page.reload();
+    const draftUrl = versionUrl(page);
+    token = (await call(request, "POST", "/identity/sessions", undefined, { email: author, password })).body.accessToken;
 
     // Duas gravações seguidas confirmam que o ETag novo chega ao formulário.
     for (const summary of ["Primeira revisão", "Segunda revisão"]) {
@@ -206,7 +216,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
 
     const saved = (await call(request, "GET", draftUrl, token)).body.content;
     expect(saved.summary).toBe("Segunda revisão");
-    expect([...saved.termIds].sort()).toEqual([...termIds].sort());
+    expect([...saved.termIds].sort()).toEqual(termIds());
 
     await page.getByRole("button", { name: "Enviar para revisão" }).click();
     await expect(page.getByTestId("status")).toHaveText("InReview");
@@ -216,21 +226,29 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await signIn(page, reviewer);
     await page.goto("/review");
     await page.getByRole("link", { name: title }).click();
+    await expect(page.getByRole("region", { name: "Tags" }).getByRole("listitem")).toHaveText([tag]);
+    await expect(page.getByRole("region", { name: "Tecnologias" }).getByRole("listitem")).toHaveText([technology]);
     await page.getByRole("button", { name: "Aprovar e publicar" }).click();
     await expect(page.getByRole("status")).toContainText("Decisão registrada");
   });
 
-  await test.step("autor abre nova versão com a fonte e a remove", async () => {
+  await test.step("autor abre nova versão com a fonte e a remove; os termos ficam, mesmo o arquivado", async () => {
+    await archive(request, taxonomyToken, terms[1]);
     await signIn(page, author);
     await page.goto(versionPage);
     await page.getByRole("button", { name: "Criar nova versão" }).click();
     await expect(page.getByLabel("URL da fonte 1")).toHaveValue("https://example.test/fonte");
+    await expect(page.getByLabel(tag)).toBeChecked();
+    await expect(page.getByLabel(`${technology} (arquivado)`)).toBeChecked();
     await page.getByRole("button", { name: "Remover fonte 1" }).click();
     await page.getByRole("button", { name: "Salvar rascunho" }).click();
     await expect(page.getByRole("status")).toContainText("Rascunho salvo");
     await page.reload();
     await expect(page.getByTestId("status")).toHaveText("Draft");
     await expect(page.getByLabel("URL da fonte 1")).toHaveCount(0);
+    const { versionNumber, content } = (await call(request, "GET", versionUrl(page), token)).body;
+    expect(versionNumber).toBe(2);
+    expect([...content.termIds].sort()).toEqual(termIds());
   });
 
   await test.step("visitante encontra o caso, sem tokens no navegador", async () => {
@@ -247,7 +265,106 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByRole("button", { name: "Buscar" }).click();
     await page.getByRole("link", { name: title }).click();
     await expect(page.getByText("O acesso fica bloqueado por cinco minutos")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Tags" }).getByRole("listitem")).toHaveText([tag]);
+    await expect(page.getByRole("region", { name: "Tecnologias" }).getByRole("listitem")).toHaveText([technology]);
     await expect(page.getByRole("heading", { name: "Arquivar" })).toHaveCount(0);
+  });
+});
+
+test("escolher termos entre muitos, com limite, conflito e termo arquivado", async ({ page, request }) => {
+  const email = `picker-${run}@example.test`;
+  const token = await signInAsNewAdmin(page, request, email);
+  grant(email, "Contributor");
+  const create = async (type: string, name: string, slug: string) =>
+    (await call(request, "POST", "/terms", token, { type, name, slug })).body;
+  for (let i = 0; i < 20; i++) {
+    await create("Tag", `Escolha ${String(i).padStart(2, "0")} ${run}`, `escolha-${run}-${i}`);
+  }
+  const far = await create("Tag", `Última opção ${run}`, `ultima-${run}`);
+  const technology = await create("Technology", `Escolhida ${run}`, `escolhida-${run}`);
+  const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
+    name: `Escolha ${run}`,
+    slug: `escolha-${run}`,
+    isPublishable: true,
+  })).body;
+  const { resourceId } = (await call(request, "POST", "/resources", token, {
+    moduleKey: "test-case-library",
+    categoryId,
+    initialVersion: {
+      title: `Escolha de termos ${run}`,
+      language: "pt-BR",
+      origin: "Original",
+      aiAssisted: false,
+      details: { kind: "test-case", priority: "P2", steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
+      sources: [],
+      termIds: [technology.termId],
+    },
+  })).body;
+
+  await page.goto(`/author/${resourceId}/1`);
+  const draftUrl = versionUrl(page);
+  const savedTerms = async () => (await call(request, "GET", draftUrl, token)).body.content.termIds as string[];
+  const save = page.getByRole("button", { name: "Salvar rascunho" });
+  const alert = page.locator("form").getByRole("alert");
+  const tags = page.getByRole("group", { name: "Tags" });
+  const farTag = tags.getByLabel(far.name);
+
+  await test.step("o filtro acha um termo distante só com o teclado e não salva com Enter", async () => {
+    let posts = 0;
+    page.on("request", (sent) => (posts += sent.method() === "POST" ? 1 : 0));
+    await expect(tags.getByRole("checkbox")).toHaveCount(20);
+    await expect(farTag).toHaveCount(0);
+    await tags.getByLabel("Filtrar tags").focus();
+    await page.keyboard.type(`ULTIMA OPCAO ${run}`);
+    await expect(tags.getByRole("checkbox")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    await expect(farTag).toBeChecked();
+    expect(posts).toBe(0);
+  });
+
+  await test.step("passar do limite avisa e mantém a escolha", async () => {
+    await tags.getByLabel("Filtrar tags").fill(`escolha`);
+    await expect(tags.getByRole("checkbox")).toHaveCount(21);
+    for (const option of (await tags.getByRole("checkbox").all()).slice(0, 19)) await option.check();
+    await save.click();
+    await expect(alert).toContainText("Revise os dados informados");
+    await expect(tags.getByRole("checkbox", { checked: true })).toHaveCount(20);
+    await expect(page.getByLabel(technology.name)).toBeChecked();
+
+    for (const option of (await tags.getByRole("checkbox").all()).slice(0, 19)) await option.uncheck();
+    await save.click();
+    await expect(page.getByRole("status")).toContainText("Rascunho salvo");
+    expect((await savedTerms()).sort()).toEqual([far.termId, technology.termId].sort());
+  });
+
+  await test.step("edição simultânea avisa e mantém a escolha", async () => {
+    const current = await call(request, "GET", draftUrl, token);
+    await call(request, "PUT", draftUrl, token, { ...current.body.content, summary: "Outra aba" }, current.etag);
+    await tags.getByRole("checkbox").first().check();
+    await farTag.uncheck();
+    await save.click();
+    await expect(alert).toContainText("Recarregue a página");
+    await expect(tags.getByRole("checkbox").first()).toBeChecked();
+    await expect(farTag).not.toBeChecked();
+  });
+
+  await test.step("termo arquivado fica até o autor removê-lo", async () => {
+    await archive(request, token, far);
+    await archive(request, token, technology);
+    await page.reload();
+    const archivedTag = tags.getByLabel(`${far.name} (arquivado)`);
+    const archivedTechnology = page.getByRole("group", { name: "Tecnologias" }).getByLabel(`${technology.name} (arquivado)`);
+    await expect(archivedTag).toBeChecked();
+    await expect(archivedTechnology).toBeChecked();
+
+    await archivedTag.uncheck();
+    await save.click();
+    await expect(page.getByRole("status")).toContainText("Rascunho salvo");
+    await expect(archivedTag).toHaveCount(0);
+    await expect(archivedTechnology).toBeChecked();
+    expect(await savedTerms()).toEqual([technology.termId]);
   });
 });
 
