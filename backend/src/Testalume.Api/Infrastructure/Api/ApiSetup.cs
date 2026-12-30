@@ -12,8 +12,7 @@ public static class ApiSetup
             {
                 options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
                 options.ModelMetadataDetailsProviders.Add(new NoNullCharacterMetadataProvider());
-                options.ModelMetadataDetailsProviders.Add(new KeepEmptyStringMetadataProvider());
-                options.ModelBinderProviders.Insert(0, new ExactEnumModelBinderProvider());
+                options.ModelBinderProviders.Insert(0, new ExactOptionModelBinderProvider());
             })
             .AddJsonOptions(options =>
             {
