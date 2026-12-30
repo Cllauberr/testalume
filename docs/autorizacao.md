@@ -50,6 +50,7 @@ Os papéis administrativos são `EditorialAdmin` e `PlatformAdmin`. Nenhum papel
 | Ler versão não pública | Autor com `resource.read.draft`; ou `review.queue.read`, desde que não seja `Draft` |
 | Criar nova versão | Já ser autor de alguma versão, recurso `Active` e nenhuma versão aberta |
 | Editar e enviar | Ser autor da versão, estado `Draft` e `ETag` atual. Enviar exige também recurso `Active` e fonte, se o conteúdo for externo |
+| Associar termo à versão | O mesmo de criar ou editar a versão. Termo arquivado só é aceito se alguma versão do recurso já o usa, mesmo com o arquivamento simultâneo |
 | Decidir revisão | Ver a fila do módulo, estado `InReview`, não ser autor, não ter enviado e não ter rejeitado antes a mesma submissão. Aprovar exige recurso `Active` e nenhuma versão publicada mais nova |
 | Abrir apelação | Não exige permissão: basta ser autor da versão, ou quem a enviou no caso de rejeição, em até 30 dias |
 | Decidir apelação | Não ser quem decidiu, quem apelou nem autor. Aceitar exige que não haja versão publicada mais nova |

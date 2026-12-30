@@ -42,7 +42,7 @@ As rotas `/api/authentication`, `/api/category` e `/api/product` deixam de exist
 
 | Ideia | Hoje | Tarefa |
 | --- | --- | --- |
-| Tags, tecnologias e fornecedores | Só categorias | R-21a a R-21f, R-22 |
+| Tags, tecnologias e fornecedores | Tags e tecnologias só na API, sem filtro | R-21a a R-21f, R-22 |
 | Relações entre recursos | Não existem | R-23 |
 | Busca por título, descrição, código, tag e tecnologia | Só título e resumo | R-24 |
 | Data de verificação e nível de confiança | Só fontes, com data de acesso | R-25 |
@@ -110,7 +110,7 @@ R-11 vem antes de qualquer módulo novo: depois dele, a correção fica mais car
 | ID | Tarefa | Depende | Pronto quando | |
 | --- | --- | --- | --- | --- |
 | R-21a | Contrato e API de termos em `/api/v1/terms`: listar, criar, editar e arquivar, com migration | R-12 | Lista pública só com ativos e filtro por tipo; incluir arquivados sem login dá 401 e sem `taxonomy.manage` dá 403; slug repetido no tipo dá 409; editar sem `If-Match` dá 428; de duas edições simultâneas, uma recebe 412; `MigrationTests` passa | F |
-| R-21b | Contrato e API: `termIds` no conteúdo da versão; nomes dos termos na versão, na revisão e no recurso público. A tela atual só preserva os termos ao salvar | R-21a | Termo inexistente, repetido ou acima de 20 dá 400; arquivado só é aceito se alguma versão do recurso já o usa; mudar termos troca o `ETag`; versão enviada não muda (409); o público vê os termos antigos até a aprovação; salvar pela tela não apaga termos | P |
+| R-21b | Contrato e API: `termIds` no conteúdo da versão; nomes dos termos na versão, na revisão e no recurso público. A tela atual só preserva os termos ao salvar | R-21a | Termo inexistente, repetido ou acima de 20 dá 400; arquivado só é aceito se alguma versão do recurso já o usa; mudar termos troca o `ETag`; versão enviada não muda (409); o público vê os termos antigos até a aprovação; salvar pela tela não apaga termos | F |
 | R-21c | Contrato e API: filtro `termId` em `GET /resources` | R-21b | Dois termos trazem só quem tem ambos; termo só em rascunho, em revisão, em versão antiga, em recurso arquivado ou bloqueado ou em categoria oculta não traz o item; termo desconhecido dá página vazia; mais de 5 ou ID inválido dá 400 | P |
 | R-21d | Tela de administração de termos | R-21a | No navegador: criar, renomear e arquivar; edição com `ETag` antigo mostra o aviso de recarregar; conta sem permissão não acessa | P |
 | R-21e | Tela: escolher termos no rascunho e mostrá-los na revisão e na página pública | R-21b, R-21d | Teste de navegador vai do rascunho com tag e tecnologia à página pública; termo arquivado já usado aparece e não se perde ao salvar | P |
