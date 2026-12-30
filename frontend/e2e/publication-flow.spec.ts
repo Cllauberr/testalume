@@ -270,3 +270,97 @@ test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página d
   await expect(child.getByLabel("Nome")).toHaveValue(`Filha editada ${run}`);
   await expect(child.getByLabel("Categoria-pai")).toHaveValue(parentId);
 });
+
+test("administrador cria, renomeia, arquiva e reativa termos", async ({ page, request }) => {
+  const token = await signInAsNewAdmin(page, request, `terms-${run}@example.test`);
+  for (let i = 0; i < 100; i++) {
+    await call(request, "POST", "/terms", token, { type: "Tag", name: `Lote ${i}`, slug: `lote-${run}-${i}` });
+  }
+  const slug = `zona-${run}`;
+  const row = (tab: Page, type: string) =>
+    tab.getByRole("region", { name: type }).getByRole("listitem").filter({ has: tab.locator(`input[name="slug"][value="${slug}"]`) });
+  const tag = row(page, "Tags");
+  const activeTags = async () => {
+    const names: string[] = [];
+    for (let number = 1, hasNext = true; hasNext; number++) {
+      const { body } = await call(request, "GET", `/terms?type=Tag&pageSize=100&page=${number}`);
+      names.push(...body.items.map((item: { name: string }) => item.name));
+      hasNext = body.hasNext;
+    }
+    return names;
+  };
+
+  await page.getByRole("link", { name: "Tags e tecnologias" }).click();
+  await expect(page.getByText("Renomear um termo vale na hora em todo conteúdo que o usa")).toBeVisible();
+  const form = page.locator("section", { has: page.getByRole("heading", { name: "Novo termo" }) });
+
+  await test.step("criar; o slug só se repete em outro tipo", async () => {
+    await form.getByLabel("Nome").fill("   ");
+    await form.getByLabel("Slug").fill(slug);
+    await form.getByRole("button", { name: "Criar termo" }).click();
+    await expect(form.getByRole("alert")).toContainText("Informe o nome e o slug");
+
+    await form.getByLabel("Nome").fill(`Zona ${run}`);
+    for (const [type, region] of [["Tag", "Tags"], ["Tecnologia", "Tecnologias"]]) {
+      await form.getByLabel("Tipo").selectOption({ label: type });
+      await form.getByRole("button", { name: "Criar termo" }).click();
+      await expect(row(page, region)).toBeVisible();
+      await expect(form.getByRole("status")).toContainText("Termo salvo");
+    }
+    await form.getByRole("button", { name: "Criar termo" }).click();
+    await expect(form.getByRole("alert")).toContainText("Já existe um termo deste tipo com esse slug");
+    await expect(form.getByLabel("Slug")).toHaveValue(slug);
+  });
+
+  await test.step("renomear, arquivar e reativar", async () => {
+    await tag.getByLabel("Nome").fill(`Zona nova ${run}`);
+    await tag.getByRole("button", { name: "Salvar" }).click();
+    await expect(tag.getByRole("heading", { name: `Zona nova ${run}`, exact: true })).toBeVisible();
+    await expect(tag.getByRole("status")).toContainText("Termo salvo");
+
+    await tag.getByLabel("Ativo").uncheck();
+    await tag.getByRole("button", { name: "Salvar" }).click();
+    await expect(tag.getByRole("heading", { name: `Zona nova ${run} (arquivado)` })).toBeVisible();
+    await expect(tag.getByRole("button", { name: "Salvar" })).toBeEnabled();
+    expect(await activeTags()).not.toContain(`Zona nova ${run}`);
+
+    await page.reload();
+    await expect(tag.getByLabel("Ativo")).not.toBeChecked();
+    await tag.getByLabel("Ativo").check();
+    await tag.getByRole("button", { name: "Salvar" }).click();
+    await expect(tag.getByRole("heading", { name: `Zona nova ${run}`, exact: true })).toBeVisible();
+    expect(await activeTags()).toContain(`Zona nova ${run}`);
+  });
+
+  await test.step("edição com versão antiga avisa e mantém o que foi digitado", async () => {
+    const other = await page.context().newPage();
+    await other.goto("/admin/terms");
+    await row(other, "Tags").getByLabel("Nome").fill(`Zona de outra aba ${run}`);
+    await row(other, "Tags").getByRole("button", { name: "Salvar" }).click();
+    await expect(row(other, "Tags").getByRole("status")).toContainText("Termo salvo");
+    await other.close();
+
+    await tag.getByLabel("Nome").fill(`Zona atrasada ${run}`);
+    await tag.getByRole("button", { name: "Salvar" }).click();
+    await expect(tag.getByRole("alert")).toContainText("Recarregue a página");
+    await expect(tag.getByLabel("Nome")).toHaveValue(`Zona atrasada ${run}`);
+
+    await page.reload();
+    await expect(tag.getByLabel("Nome")).toHaveValue(`Zona de outra aba ${run}`);
+  });
+});
+
+test("a página de termos exige permissão", async ({ page }) => {
+  await page.goto("/admin/terms");
+  await expect(page).toHaveURL(/\/login$/);
+
+  const email = `no-terms-${run}@example.test`;
+  await register(page, email);
+  grant(email, "Contributor");
+  await signIn(page, email);
+  await expect(page.getByRole("link", { name: "Minhas contribuições" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Tags e tecnologias" })).toHaveCount(0);
+  await page.goto("/admin/terms");
+  await expect(page.getByRole("alert").filter({ hasText: "Você não tem acesso" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tags e tecnologias" })).toHaveCount(0);
+});
