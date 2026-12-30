@@ -98,7 +98,7 @@ Editar os detalhes ou os termos troca também a `Revision` da versão, que gera 
 
 O público vê só a versão publicada vigente de recurso `Active` em categoria publicável. Estados e regras: [ADR-008](decisoes/ADR-008-nucleo-compartilhado.md). Quem pode o quê: [autorização](autorizacao.md).
 
-A busca pública exige todas as palavras digitadas, em qualquer ordem, no título, no resumo ou no conteúdo do módulo, sem diferenciar acentos nem maiúsculas. Tem filtros de módulo, categoria, idioma e termos (tag, tecnologia e fornecedor). Com vários termos, o recurso precisa ter todos. O texto pesquisável de cada versão é gravado com o rascunho, já normalizado, em `VersionSearchTexts`, com índice de trigramas (`pg_trgm`). **Previsto:** achar as palavras também no nome das tags, tecnologias e fornecedores.
+A busca pública exige todas as palavras digitadas, em qualquer ordem, no título, no resumo, no conteúdo do módulo ou no nome das tags, tecnologias e fornecedores, sem diferenciar acentos nem maiúsculas. Tem filtros de módulo, categoria, idioma e termos (tag, tecnologia e fornecedor). Com vários termos, o recurso precisa ter todos. O texto pesquisável de cada versão é gravado com o rascunho, já normalizado, em `VersionSearchTexts`, com índice de trigramas (`pg_trgm`). O nome dos termos é lido na hora, da coluna `SearchName`, que a API grava já normalizada ao criar ou renomear: o nome antigo deixa de achar assim que o novo é salvo.
 
 ## Conta e sessão
 
