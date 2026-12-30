@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Mono.Cecil.Rocks;
@@ -18,9 +19,10 @@ public sealed class ArchitectureTests
     {
         using var assembly = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
 
-        // Program monta a aplicação e pode usar tudo; só o compilador cria nomes com "<".
+        // Program monta a aplicação e pode usar tudo; <Module> existe em todo assembly.
+        // Ignorar todo nome com "<" deixaria passar uma file class.
         var unknown = assembly.MainModule.Types
-            .Where(t => t.FullName != nameof(Program) && !t.Name.StartsWith('<') && Area(t.Namespace) is null)
+            .Where(t => t.FullName is not (nameof(Program) or "<Module>") && !IsCompilerGenerated(t) && Area(t.Namespace) is null)
             .Select(t => t.FullName)
             .ToList();
         Assert.True(unknown.Count == 0, $"Tipos fora dos namespaces conhecidos: {string.Join(", ", unknown)}");
@@ -44,6 +46,9 @@ public sealed class ArchitectureTests
             .ToList();
         Assert.True(violations.Count == 0, string.Join('\n', violations));
     }
+
+    private static bool IsCompilerGenerated(TypeDefinition type) =>
+        type.CustomAttributes.Any(a => a.AttributeType.FullName == typeof(CompilerGeneratedAttribute).FullName);
 
     // Fora da base, todos usam só o núcleo: nem ele nem um módulo de conteúdo conhece outro módulo.
     private static string[] Allowed(string from) => Base.Contains(from) ? Base : Core;
