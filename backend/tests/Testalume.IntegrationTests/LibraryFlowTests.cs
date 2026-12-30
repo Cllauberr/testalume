@@ -1161,6 +1161,138 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         Assert.Equal([term.Id], await TermIdsAsync(team.Author.Client, second.Url));
     }
 
+    private async Task<Draft> PublishWithAsync(Team team, params string[] termIds)
+    {
+        var draft = await CreateDraftWithAsync(team, termIds);
+        await DecideAsync(team.Reviewer, await SubmitAsync(team, draft), "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        return draft;
+    }
+
+    private async Task<(List<string> Ids, bool HasNext)> SearchAsync(string query)
+    {
+        var page = await (await factory.CreateClient().GetAsync($"/api/v1/resources?{query}")
+            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        return ([.. page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("resourceId").GetString()!).Order()],
+            page.GetProperty("hasNext").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Term_filter_requires_every_term_and_combines_with_the_other_filters()
+    {
+        var team = await CreateTeamAsync();
+        var tag = await CreateTermAsync(team.Admin);
+        var technology = await CreateTermAsync(team.Admin, "Technology");
+        var both = (await PublishWithAsync(team, tag.Id, technology.Id)).ResourceId;
+        var onlyTag = (await PublishWithAsync(team, tag.Id)).ResourceId;
+        var onlyTechnology = (await PublishWithAsync(team, technology.Id)).ResourceId;
+        var bothTerms = $"termId={tag.Id}&termId={technology.Id}";
+
+        async Task AssertFoundAsync(string query, params string[] expected) =>
+            Assert.Equal(expected.Order(), (await SearchAsync(query)).Ids);
+
+        await AssertFoundAsync($"termId={tag.Id}", both, onlyTag);
+        await AssertFoundAsync($"termId={technology.Id}", both, onlyTechnology);
+        await AssertFoundAsync(bothTerms, both);
+        Assert.False((await SearchAsync($"{bothTerms}&pageSize=1")).HasNext);
+        Assert.True((await SearchAsync($"termId={tag.Id}&pageSize=1")).HasNext);
+
+        var filters = $"{bothTerms}&q=termos&moduleKey={Module}&language=pt-BR&sort=titleAsc&categoryId=";
+        await AssertFoundAsync(filters + team.CategoryId, both);
+        await AssertFoundAsync(filters + Guid.NewGuid());
+        await AssertFoundAsync($"{bothTerms}&q=ausente");
+        await AssertFoundAsync($"{bothTerms}&language=en-US");
+
+        await AssertFoundAsync($"termId={Guid.NewGuid()}");
+        await AssertFoundAsync($"termId={tag.Id}&termId={Guid.NewGuid()}");
+
+        await RenameTermAsync(team.Admin, tag, tag.Name, isActive: false);
+        await AssertFoundAsync($"termId={tag.Id}", both, onlyTag);
+    }
+
+    [Fact]
+    public async Task Term_filter_sees_only_the_current_published_version()
+    {
+        var team = await CreateTeamAsync();
+        var platform = await (await factory.CreateUserAsync((Roles.PlatformAdmin, null))).EnableMfaAsync();
+        var old = await CreateTermAsync(team.Admin);
+        var current = await CreateTermAsync(team.Admin);
+        // Sempre visível, em outra categoria: um item oculto apareceria ao lado dele ou em hasNext.
+        var visible = (await PublishWithAsync(await CreateTeamAsync(), old.Id, current.Id)).ResourceId;
+
+        async Task AssertHiddenAsync(TermState term)
+        {
+            var (ids, hasNext) = await SearchAsync($"termId={term.Id}&pageSize=1");
+            Assert.Equal([visible], ids);
+            Assert.False(hasNext);
+        }
+
+        async Task AssertShownAsync(TermState term, string resourceId)
+        {
+            Assert.Contains(resourceId, (await SearchAsync($"termId={term.Id}")).Ids);
+            Assert.True((await SearchAsync($"termId={term.Id}&pageSize=1")).HasNext);
+        }
+
+        var first = await CreateDraftWithAsync(team, old.Id);
+        await AssertHiddenAsync(old);
+        var submission = await SubmitAsync(team, first);
+        await AssertHiddenAsync(old);
+        await DecideAsync(team.Reviewer, submission, "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertShownAsync(old, first.ResourceId);
+
+        var second = await ReadDraftAsync(await PostVersionAsync(team, first, current.Id).EnsureStatusAsync(HttpStatusCode.Created));
+        await AssertHiddenAsync(current);
+        submission = await SubmitAsync(team, second);
+        await AssertHiddenAsync(current);
+        await AssertShownAsync(old, first.ResourceId);
+        await DecideAsync(team.Reviewer, submission, "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertShownAsync(current, first.ResourceId);
+        await AssertHiddenAsync(old);
+
+        var url = $"/api/v1/resources/{first.ResourceId}";
+        var incident = new { justification = "Incidente.", incidentReference = "INC-1" };
+        await platform.Client.PutAsJsonAsync($"{url}/emergency-block", incident).EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertHiddenAsync(current);
+        await platform.Client.DeleteAsync($"{url}/emergency-block?incidentReference=INC-1").EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertShownAsync(current, first.ResourceId);
+
+        var reason = new { justification = "Teste." };
+        await team.Admin.Client.PostAsJsonAsync($"{url}/archive", reason).EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertHiddenAsync(current);
+        await team.Admin.Client.PostAsJsonAsync($"{url}/restore", reason).EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertShownAsync(current, first.ResourceId);
+
+        var slug = $"h-{Guid.NewGuid():N}";
+        await SendAsync(
+                team.Admin.Client, HttpMethod.Put, $"{Categories}/{team.CategoryId}",
+                new { name = slug, slug, isPublishable = false }, team.CategoryETag)
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertHiddenAsync(current);
+    }
+
+    [Fact]
+    public async Task Term_filter_refuses_invalid_repeated_and_excessive_values()
+    {
+        var anonymous = factory.CreateClient();
+        var ids = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid().ToString()).ToList();
+        string[][] refused =
+        [
+            [""], ["%20"], ["abc"], ["%00"], [ids[0], ""], ["", ids[0]], [ids[0], "abc"], [$"{ids[0]},{ids[1]}"],
+            [ids[0], ids[0]], [ids[0], ids[0].ToUpperInvariant()], [.. ids]
+        ];
+
+        foreach (var values in refused)
+        {
+            var query = string.Join('&', values.Select(value => $"termId={value}"));
+            var response = await anonymous.GetAsync($"/api/v1/resources?{query}");
+            Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{query}: {response.StatusCode}");
+            var problem = await response.ReadJsonAsync();
+            Assert.Equal("validation_error", problem.GetProperty("code").GetString());
+            Assert.Equal(["TermId"], problem.GetProperty("errors").EnumerateObject().Select(error => error.Name));
+        }
+
+        Assert.Empty((await SearchAsync(string.Join('&', ids.Take(5).Select(id => $"termId={id}")))).Ids);
+    }
+
     [Fact]
     public async Task Editing_only_the_terms_changes_the_etag()
     {
