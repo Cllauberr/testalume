@@ -7,7 +7,6 @@ export const metadata = { title: "Categorias" };
 type Category = Schemas["CategoryAdminResponse"];
 
 export default async function CategoriesPage() {
-  // Com a lista incompleta, uma categoria-pai ausente do seletor seria apagada ao salvar a filha.
   const categories = await loadAll<Category>(
     "/api/v1/taxonomies/test-case-library/categories?includeUnpublished=true",
   );
@@ -30,6 +29,9 @@ export default async function CategoriesPage() {
 }
 
 function CategoryForm({ category, categories }: { category?: Category; categories: Category[] }) {
+  const parentId = category?.parentCategoryId;
+  const parentMissing = parentId && !categories.some((item) => item.categoryId === parentId);
+
   return (
     <ActionForm action={saveCategory} submit={category ? "Salvar" : "Criar categoria"}>
       {/* Salvar uma categoria atualiza a página inteira: a chave impede que um ETag novo acompanhe campos antigos. */}
@@ -49,6 +51,8 @@ function CategoryForm({ category, categories }: { category?: Category; categorie
             Categoria-pai
             <select name="parentCategoryId" defaultValue={category?.parentCategoryId ?? ""}>
               <option value="">Nenhuma</option>
+              {/* A lista pode mudar durante a leitura das páginas; sem a mãe atual, salvar tornaria a filha uma raiz. */}
+              {parentMissing && <option value={parentId}>Categoria-pai atual</option>}
               {categories
                 .filter((item) => item.categoryId !== category?.categoryId)
                 .map((item) => <option key={item.categoryId} value={item.categoryId}>{item.name}</option>)}
