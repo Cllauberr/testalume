@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,11 +8,13 @@ using Npgsql;
 namespace Testalume.Infrastructure.Api;
 
 /// <summary>Falha esperada de uma operação, convertida em ProblemDetails.</summary>
-public sealed class ApiException(int status, string? detail = null, string? code = null) : Exception(detail)
+public sealed class ApiException(int status, string? detail = null, string? code = null, TimeSpan? retryAfter = null)
+    : Exception(detail)
 {
     public int Status { get; } = status;
     public string? Code { get; } = code;
     public string? Detail { get; } = detail;
+    public TimeSpan? RetryAfter { get; } = retryAfter;
 
     public static ApiException Invalid(string detail) => new(StatusCodes.Status400BadRequest, detail);
     public static ApiException Unauthorized(string? detail = null, string? code = null) => new(StatusCodes.Status401Unauthorized, detail, code);
@@ -19,6 +22,8 @@ public sealed class ApiException(int status, string? detail = null, string? code
     public static ApiException NotFound() => new(StatusCodes.Status404NotFound);
     public static ApiException Conflict(string detail, string? code = null) => new(StatusCodes.Status409Conflict, detail, code);
     public static ApiException Stale(string detail) => new(StatusCodes.Status412PreconditionFailed, detail);
+    public static ApiException TooManyRequests(string detail, TimeSpan retryAfter) =>
+        new(StatusCodes.Status429TooManyRequests, detail, retryAfter: retryAfter);
     public static ApiException MissingIfMatch() => new(StatusCodes.Status428PreconditionRequired, "Send the current ETag in If-Match.");
 }
 
@@ -42,6 +47,13 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
         }
 
         context.Response.StatusCode = status;
+        if (exception is ApiException { RetryAfter: { } retryAfter })
+        {
+            // Para cima: arredondar para baixo convidaria a tentar antes da hora.
+            context.Response.Headers.RetryAfter =
+                ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        }
+
         var problem = new ProblemDetails { Status = status, Detail = detail };
         if (code is not null)
         {

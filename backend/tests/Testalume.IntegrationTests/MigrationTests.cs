@@ -320,6 +320,60 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task Existing_reviewers_and_editors_receive_the_report_permission()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var migrator = context.GetService<IMigrator>();
+        const string before = "TestCaseObjectiveTypeAndRisk";
+        const string rows = """
+            SELECT to_jsonb(p)::text AS "Value" FROM "RolePermissions" p WHERE "Permission" <> 'report.resolve'
+            UNION ALL SELECT to_jsonb(a)::text FROM "ScopedRoleAssignments" a
+            UNION ALL SELECT to_jsonb(v)::text FROM "ResourceVersions" v
+            ORDER BY 1
+            """;
+        const string permission = """
+            SELECT "Role" AS "Value" FROM "RolePermissions" WHERE "Permission" = 'report.resolve' ORDER BY "Role"
+            """;
+        await migrator.MigrateAsync(before);
+        Assert.Empty(await context.Database.SqlQueryRaw<string>(permission).ToListAsync());
+        await factory.CreateUserAsync((Roles.Contributor, "test-case-library"));
+        var reviewer = await factory.CreateUserAsync((Roles.Reviewer, "test-case-library"));
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "TaxonomyCategories" ("Id", "ModuleKey", "Name", "Slug", "IsPublishable", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000c1', 'test-case-library', 'c', 'c', true, gen_random_uuid());
+            INSERT INTO "Resources" ("Id", "ModuleKey", "CategoryId", "Availability", "PublishedVersionNumber", "CreatedAt", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 'test-case-library', '00000000-0000-0000-0000-0000000000c1',
+                'Active', 1, now(), gen_random_uuid());
+            INSERT INTO "ResourceVersions" ("ResourceId", "Number", "Status", "Title", "Slug", "Language", "Origin", "AiAssisted",
+                "CreatedAt", "UpdatedAt", "PublishedAt", "Revision", "Sources")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 1, 'Published', 'Título', 'titulo', 'pt-BR', 'Original', false,
+                now(), now(), now(), gen_random_uuid(), '[]');
+            """);
+        var expected = await context.Database.SqlQueryRaw<string>(rows).ToListAsync();
+
+        await migrator.MigrateAsync();
+
+        Assert.False(context.Database.HasPendingModelChanges());
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        Assert.Equal(
+            [Roles.EditorialAdmin, Roles.Reviewer], await context.Database.SqlQueryRaw<string>(permission).ToListAsync());
+        await reviewer.Client.PostAsJsonAsync(
+                "/api/v1/resources/00000000-0000-0000-0000-0000000000a1/reports", new { reason = "Other", comment = "x" })
+            .EnsureStatusAsync(HttpStatusCode.Created);
+        var queue = await (await reviewer.Client.GetAsync("/api/v1/moderation/reports")
+            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+        Assert.Equal(1, queue.GetProperty("items").GetArrayLength());
+
+        await migrator.MigrateAsync(before);
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        Assert.Empty(await context.Database.SqlQueryRaw<string>(permission).ToListAsync());
+        await migrator.MigrateAsync();
+    }
+
+    [Fact]
     public async Task Search_over_thousands_of_versions_uses_the_index()
     {
         await using var factory = new ApiFactory();

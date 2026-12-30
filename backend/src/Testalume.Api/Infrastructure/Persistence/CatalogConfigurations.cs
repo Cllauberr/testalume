@@ -164,3 +164,24 @@ internal sealed class AppealConfiguration : IEntityTypeConfiguration<Appeal>
         builder.HasOne<AppUser>().WithMany().HasForeignKey(a => a.RequesterUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class ResourceReportConfiguration : IEntityTypeConfiguration<ResourceReport>
+{
+    public void Configure(EntityTypeBuilder<ResourceReport> builder)
+    {
+        builder.Property(r => r.Reason).HasConversion<string>();
+        // De dois encerramentos simultâneos, só o primeiro ainda encontra o aviso aberto.
+        builder.Property(r => r.Status).HasConversion<string>().IsConcurrencyToken();
+        builder.Property(r => r.Comment).HasMaxLength(1000);
+        builder.Property(r => r.Note).HasMaxLength(2000);
+        builder.HasIndex(r => new { r.ReporterUserId, r.ResourceId }, "IX_ResourceReports_OneOpenPerAccount")
+            .IsUnique()
+            .HasFilter("\"Status\" = 'Open'");
+        builder.HasIndex(r => new { r.ReporterUserId, r.CreatedAt });
+        builder.HasOne(r => r.Version).WithMany()
+            .HasForeignKey(r => new { r.ResourceId, r.VersionNumber })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.ReporterUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.ResolvedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

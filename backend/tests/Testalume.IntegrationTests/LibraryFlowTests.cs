@@ -16,7 +16,7 @@ using Testalume.Modules.TestCases.Domain;
 namespace Testalume.IntegrationTests;
 
 [Collection(ApiCollection.Name)]
-public sealed class LibraryFlowTests(ApiFactory factory)
+public sealed partial class LibraryFlowTests(ApiFactory factory)
 {
     private const string Module = "test-case-library";
     private const string Categories = $"/api/v1/taxonomies/{Module}/categories";

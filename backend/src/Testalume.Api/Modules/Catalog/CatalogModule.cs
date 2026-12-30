@@ -12,6 +12,7 @@ public static class CatalogModule
         services.AddScoped<AuthoringService>();
         services.AddScoped<ReviewService>();
         services.AddScoped<AppealService>();
+        services.AddScoped<ReportService>();
         services.AddScoped<AvailabilityService>();
         services.AddScoped<PublicCatalogService>();
 

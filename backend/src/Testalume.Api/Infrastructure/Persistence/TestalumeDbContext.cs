@@ -26,6 +26,7 @@ namespace Testalume.Infrastructure.Persistence
         public DbSet<ReviewEvent> ReviewEvents => Set<ReviewEvent>();
         public DbSet<AvailabilityEvent> AvailabilityEvents => Set<AvailabilityEvent>();
         public DbSet<Appeal> Appeals => Set<Appeal>();
+        public DbSet<ResourceReport> ResourceReports => Set<ResourceReport>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

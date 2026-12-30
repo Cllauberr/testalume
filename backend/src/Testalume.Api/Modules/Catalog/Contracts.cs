@@ -254,6 +254,25 @@ public sealed record AppealDecisionRequest
     public required string Reason { get; init; }
 }
 
+/// <summary>Aviso de conteúdo incorreto.</summary>
+public sealed record ReportRequest
+{
+    public required ReportReason Reason { get; init; }
+
+    [Required, MaxLength(1000)]
+    public required string Comment { get; init; }
+}
+
+/// <summary>Encerramento de um aviso.</summary>
+public sealed record ReportResolutionRequest
+{
+    [Required, AllowedValues("Resolved", "Dismissed")]
+    public required string Resolution { get; init; }
+
+    [MaxLength(2000)]
+    public string? Note { get; init; }
+}
+
 public sealed record ReviewDecisionResponse(
     Guid SubmissionId, ReviewDecision Decision, VersionStatus ResultingVersionStatus, DateTimeOffset DecidedAt);
 
@@ -264,6 +283,25 @@ public sealed record AppealResponse(
     AppealTarget Target,
     AppealStatus Status,
     string Justification,
+    DateTimeOffset CreatedAt);
+
+public sealed record ReportResponse(
+    Guid ReportId,
+    Guid ResourceId,
+    int VersionNumber,
+    ReportReason Reason,
+    string Comment,
+    ReportStatus Status,
+    DateTimeOffset CreatedAt);
+
+public sealed record ReportQueueItemResponse(
+    Guid ReportId,
+    Guid ResourceId,
+    string Title,
+    int VersionNumber,
+    int PublishedVersionNumber,
+    ReportReason Reason,
+    string Comment,
     DateTimeOffset CreatedAt);
 
 public sealed record AvailabilityResponse(Guid ResourceId, Availability Availability, DateTimeOffset ChangedAt);

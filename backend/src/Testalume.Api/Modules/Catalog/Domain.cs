@@ -12,6 +12,10 @@ public enum AppealTarget { Rejection, Archival }
 
 public enum AppealStatus { Pending, Accepted, Denied }
 
+public enum ReportReason { Incorrect, Outdated, SourceProblem, Other }
+
+public enum ReportStatus { Open, Resolved, Dismissed }
+
 public enum TermType { Tag, Technology, Vendor }
 
 public sealed class Category
@@ -158,4 +162,22 @@ public sealed class Appeal
     public DateTimeOffset? DecidedAt { get; set; }
     public string? Reason { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
+}
+
+/// <summary>Aviso de conteúdo incorreto. Nenhuma resposta identifica quem avisou.</summary>
+public sealed class ResourceReport
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ResourceId { get; init; }
+    /// <summary>Versão publicada no momento do aviso.</summary>
+    public required int VersionNumber { get; init; }
+    public ResourceVersion? Version { get; init; }
+    public required Guid ReporterUserId { get; init; }
+    public required ReportReason Reason { get; init; }
+    public required string Comment { get; init; }
+    public ReportStatus Status { get; set; }
+    public required DateTimeOffset CreatedAt { get; init; }
+    public Guid? ResolvedByUserId { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public string? Note { get; set; }
 }

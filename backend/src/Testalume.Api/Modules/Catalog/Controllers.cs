@@ -15,7 +15,8 @@ public sealed class ResourcesController(
     PublicCatalogService catalog,
     AuthoringService authoring,
     AvailabilityService availability,
-    AppealService appeals) : ControllerBase
+    AppealService appeals,
+    ReportService reports) : ControllerBase
 {
     private const int MaxContentBytes = 128 * 1024;
 
@@ -70,6 +71,14 @@ public sealed class ResourcesController(
         return Created($"/api/v1/moderation/appeals/{appeal.AppealId}", appeal);
     }
 
+    [HttpPost("{resourceId:guid}/reports")]
+    [ProducesResponseType<ReportResponse>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Report(Guid resourceId, ReportRequest request, CancellationToken cancellationToken)
+    {
+        var report = await reports.CreateAsync(resourceId, request, User.Actor(), cancellationToken);
+        return Created($"/api/v1/moderation/reports/{report.ReportId}", report);
+    }
+
     [HttpPost("{resourceId:guid}/archive")]
     public async Task<AvailabilityResponse> Archive(Guid resourceId, JustificationRequest request, CancellationToken cancellationToken) =>
         await availability.ArchiveAsync(resourceId, request.Justification, User.Actor(), cancellationToken);
@@ -115,7 +124,7 @@ public sealed class MyContentController(AuthoringService authoring) : Controller
 [ApiController]
 [Authorize(AuthenticationSchemes = IdentityModule.AuthenticationScheme)]
 [Route("api/v1/moderation")]
-public sealed class ModerationController(ReviewService reviews, AppealService appeals) : ControllerBase
+public sealed class ModerationController(ReviewService reviews, AppealService appeals, ReportService reports) : ControllerBase
 {
     [HttpGet("queue")]
     public async Task<PageResponse<QueueItemResponse>> Queue([FromQuery] QueueQuery query, CancellationToken cancellationToken) =>
@@ -159,6 +168,15 @@ public sealed class ModerationController(ReviewService reviews, AppealService ap
     public async Task<AppealResponse> DecideAppeal(
         Guid appealId, AppealDecisionRequest request, CancellationToken cancellationToken) =>
         await appeals.DecideAsync(appealId, request, User.Actor(), cancellationToken);
+
+    [HttpGet("reports")]
+    public async Task<PageResponse<ReportQueueItemResponse>> Reports([FromQuery] PageQuery query, CancellationToken cancellationToken) =>
+        await reports.ListOpenAsync(query, User.Actor(), cancellationToken);
+
+    [HttpPost("reports/{reportId:guid}/resolution")]
+    public async Task<ReportResponse> ResolveReport(
+        Guid reportId, ReportResolutionRequest request, CancellationToken cancellationToken) =>
+        await reports.ResolveAsync(reportId, request, User.Actor(), cancellationToken);
 }
 
 [ApiController]

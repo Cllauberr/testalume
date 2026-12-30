@@ -25,6 +25,7 @@ public static class Permissions
     public const string ReviewApprove = "review.approve";
     public const string ReviewReject = "review.reject";
     public const string AppealDecide = "appeal.decide";
+    public const string ReportResolve = "report.resolve";
     public const string TaxonomyManage = "taxonomy.manage";
 
     /// <summary>Permissões que um EditorialAdmin só recebe por concessão individual.</summary>
@@ -42,8 +43,10 @@ public static class Permissions
         (Roles.Reviewer, ReviewApprove),
         (Roles.Reviewer, ReviewReject),
         (Roles.Reviewer, AppealDecide),
+        (Roles.Reviewer, ReportResolve),
         (Roles.EditorialAdmin, ResourceReadDraft),
         (Roles.EditorialAdmin, ReviewQueueRead),
+        (Roles.EditorialAdmin, ReportResolve),
         (Roles.EditorialAdmin, TaxonomyManage),
         (Roles.EditorialAdmin, ResourceArchive),
         (Roles.PlatformAdmin, ResourceEmergencyBlock)
