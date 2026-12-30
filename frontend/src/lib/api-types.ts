@@ -383,6 +383,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar tags e tecnologias ativas */
+        get: operations["listTerms"];
+        put?: never;
+        /** Criar termo ativo */
+        post: operations["createTerm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terms/{termId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                termId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar, arquivar ou reativar termo */
+        put: operations["updateTerm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/identity/registrations": {
         parameters: {
             query?: never;
@@ -680,6 +717,32 @@ export interface components {
             /** @description Valor a enviar em If-Match ao editar a categoria, com as aspas. */
             etag: string;
         };
+        /** @enum {string} */
+        TermType: "Tag" | "Technology";
+        TermSummary: {
+            termId: string;
+            type: components["schemas"]["TermType"];
+            name: string;
+            slug: string;
+        };
+        CreateTermRequest: {
+            type: components["schemas"]["TermType"];
+            name: string;
+            /** @description Único por tipo, inclusive entre arquivados. */
+            slug: string;
+        };
+        UpdateTermRequest: {
+            name: string;
+            /** @description Único por tipo, inclusive entre arquivados. */
+            slug: string;
+            /** @description `false` arquiva o termo; `true` o reativa. */
+            isActive: boolean;
+        };
+        TermAdminResponse: components["schemas"]["TermSummary"] & {
+            isActive: boolean;
+            /** @description Valor a enviar em If-Match ao editar o termo, com as aspas. */
+            etag: string;
+        };
         PublicVersion: {
             /** Format: int32 */
             number: number;
@@ -819,6 +882,11 @@ export interface components {
         };
         /** @description Com `includeUnpublished=true`, o item é CategoryAdminResponse. */
         CategoryItem: components["schemas"]["CategorySummary"] | components["schemas"]["CategoryAdminResponse"];
+        TermPage: components["schemas"]["PageInfo"] & {
+            items: components["schemas"]["TermItem"][];
+        };
+        /** @description Com `includeArchived=true`, o item é TermAdminResponse. */
+        TermItem: components["schemas"]["TermSummary"] | components["schemas"]["TermAdminResponse"];
         Credentials: {
             email: string;
             /** Format: password */
@@ -1673,6 +1741,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryAdminResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listTerms: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                pageSize?: components["parameters"]["PageSize"];
+                type?: components["schemas"]["TermType"];
+                includeArchived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Termos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createTerm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTermRequest"];
+            };
+        };
+        responses: {
+            /** @description Termo criado. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermAdminResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateTerm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag forte; `*` é recusado; ausente responde 428. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                termId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTermRequest"];
+            };
+        };
+        responses: {
+            /** @description Termo atualizado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermAdminResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -22,7 +22,7 @@ tags:
   - { name: Catalog, description: Leitura pública. }
   - { name: Authoring, description: Autoria de rascunhos e submissões. }
   - { name: Moderation, description: "Revisão editorial, apelações e disponibilidade." }
-  - { name: Taxonomy, description: Categorias por módulo. }
+  - { name: Taxonomy, description: "Categorias por módulo; tags e tecnologias da plataforma toda." }
   - { name: Identity, description: "Contas, sessão e MFA." }
 
 paths:
@@ -445,6 +445,62 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
+  /api/v1/terms:
+    get:
+      tags: [Taxonomy]
+      operationId: listTerms
+      summary: Listar tags e tecnologias ativas
+      security: []
+      x-gate: 1
+      x-authorization: { permission: resource.read.published, rules: "Somente termos ativos; includeArchived exige taxonomy.manage em algum módulo." }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/TermType' } }
+        - { name: includeArchived, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200': { description: Termos., content: { application/json: { schema: { $ref: '#/components/schemas/TermPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Taxonomy]
+      operationId: createTerm
+      summary: Criar termo ativo
+      x-gate: 1
+      x-authorization: { permission: taxonomy.manage, rules: "EditorialAdmin em algum módulo." }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateTermRequest' } } } }
+      responses:
+        '201':
+          description: Termo criado.
+          headers: { Location: { $ref: '#/components/headers/Location' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/TermAdminResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/terms/{termId}:
+    parameters:
+      - { name: termId, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Taxonomy]
+      operationId: updateTerm
+      summary: Editar, arquivar ou reativar termo
+      x-gate: 1
+      x-authorization: { permission: taxonomy.manage, rules: "EditorialAdmin em algum módulo. O tipo não muda." }
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateTermRequest' } } } }
+      responses:
+        '200': { description: Termo atualizado., content: { application/json: { schema: { $ref: '#/components/schemas/TermAdminResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
   /api/v1/identity/registrations:
     post:
       tags: [Identity]
@@ -758,6 +814,40 @@ components:
             isPublishable: { type: boolean }
             etag: { type: string, description: "Valor a enviar em If-Match ao editar a categoria, com as aspas." }
 
+    TermType: { type: string, enum: [Tag, Technology] }
+    TermSummary:
+      type: object
+      required: [termId, type, name, slug]
+      properties:
+        termId: { type: string }
+        type: { $ref: '#/components/schemas/TermType' }
+        name: { type: string }
+        slug: { type: string }
+    CreateTermRequest:
+      type: object
+      additionalProperties: false
+      required: [type, name, slug]
+      properties:
+        type: { $ref: '#/components/schemas/TermType' }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 100, description: "Único por tipo, inclusive entre arquivados." }
+    UpdateTermRequest:
+      type: object
+      additionalProperties: false
+      required: [name, slug, isActive]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 100, description: "Único por tipo, inclusive entre arquivados." }
+        isActive: { type: boolean, description: "`false` arquiva o termo; `true` o reativa." }
+    TermAdminResponse:
+      allOf:
+        - { $ref: '#/components/schemas/TermSummary' }
+        - type: object
+          required: [isActive, etag]
+          properties:
+            isActive: { type: boolean }
+            etag: { type: string, description: "Valor a enviar em If-Match ao editar o termo, com as aspas." }
+
     PublicVersion:
       type: object
       required: [number, title, slug, summary, language, updatedAt]
@@ -932,6 +1022,15 @@ components:
       anyOf:
         - { $ref: '#/components/schemas/CategorySummary' }
         - { $ref: '#/components/schemas/CategoryAdminResponse' }
+    TermPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageInfo' }
+        - { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/TermItem' } } } }
+    TermItem:
+      description: "Com `includeArchived=true`, o item é TermAdminResponse."
+      anyOf:
+        - { $ref: '#/components/schemas/TermSummary' }
+        - { $ref: '#/components/schemas/TermAdminResponse' }
 
     Credentials:
       type: object
