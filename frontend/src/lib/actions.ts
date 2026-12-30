@@ -265,3 +265,24 @@ export async function saveCategory(_: FormState, data: FormData): Promise<FormSt
   revalidatePath("/admin/categories");
   return { message: "Categoria salva." };
 }
+
+export async function saveTerm(_: FormState, data: FormData): Promise<FormState> {
+  const termId = text(data, "termId");
+  const term = { name: text(data, "name"), slug: text(data, "slug") };
+  const result = termId
+    ? await api(`/api/v1/terms/${id(termId)}`, {
+        method: "PUT",
+        ifMatch: text(data, "etag"),
+        body: { ...term, isActive: data.get("isActive") === "on" },
+      })
+    : await api("/api/v1/terms", { method: "POST", body: { ...term, type: text(data, "type") } });
+  if (!result.ok) {
+    const messages: Record<number, string> = {
+      400: "Informe o nome e o slug. O slug aceita só letras minúsculas sem acento, números e hifens entre eles.",
+      409: "Já existe um termo deste tipo com esse slug, talvez arquivado. Reative-o ou escolha outro slug.",
+    };
+    return failure(result, messages[result.status]);
+  }
+  revalidatePath("/admin/terms");
+  return { message: "Termo salvo." };
+}
