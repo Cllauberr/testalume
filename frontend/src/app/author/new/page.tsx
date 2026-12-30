@@ -7,7 +7,7 @@ export const metadata = { title: "Novo caso de teste" };
 
 export default async function NewResourcePage() {
   const [categories, activeTerms] = await Promise.all([
-    loadAll<Schemas["CategorySummary"]>("/api/v1/taxonomies/test-case-library/categories?includeUnpublished=false"),
+    loadAll<Schemas["CategorySummary"]>("/api/v1/taxonomies/test-case-library/categories?includeUnpublished=false", "categoryId"),
     loadActiveTerms(),
   ]);
 

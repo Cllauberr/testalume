@@ -8,7 +8,7 @@ export const metadata = { title: "Tags e tecnologias" };
 type Term = Schemas["TermAdminResponse"];
 
 export default async function TermsPage() {
-  const terms = await loadAll<Term>("/api/v1/terms?includeArchived=true");
+  const terms = await loadAll<Term>("/api/v1/terms?includeArchived=true", "termId");
 
   return (
     <>

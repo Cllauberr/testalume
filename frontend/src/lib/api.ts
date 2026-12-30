@@ -49,18 +49,21 @@ export async function load<T>(path: string, options: Options = {}): Promise<{ da
   throw new Error(`A API respondeu ${result.status}.`);
 }
 
-/** Lê todas as páginas de uma listagem; `path` já traz algum filtro na consulta. */
-export async function loadAll<T>(path: string): Promise<T[]> {
-  const items: T[] = [];
+/**
+ * Lê todas as páginas de uma listagem; `path` já traz algum filtro na consulta.
+ * Um item novo durante a leitura empurra outro para a página seguinte: `key` evita que ele se repita.
+ */
+export async function loadAll<T>(path: string, key: keyof T): Promise<T[]> {
+  const items = new Map<T[keyof T], T>();
   for (let page = 1; ; page++) {
     const { data } = await load<{ items: T[]; hasNext: boolean }>(`${path}&page=${page}&pageSize=100`);
-    items.push(...data.items);
-    if (!data.hasNext) return items;
+    for (const item of data.items) items.set(item[key], item);
+    if (!data.hasNext) return [...items.values()];
   }
 }
 
 export function loadActiveTerms(): Promise<Schemas["TermSummary"][]> {
-  return loadAll("/api/v1/terms?includeArchived=false");
+  return loadAll("/api/v1/terms?includeArchived=false", "termId");
 }
 
 export const getMe = cache(async (): Promise<Me | null> => {

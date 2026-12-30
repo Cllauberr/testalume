@@ -9,6 +9,7 @@ type Category = Schemas["CategoryAdminResponse"];
 export default async function CategoriesPage() {
   const categories = await loadAll<Category>(
     "/api/v1/taxonomies/test-case-library/categories?includeUnpublished=true",
+    "categoryId",
   );
 
   return (
