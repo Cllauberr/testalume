@@ -255,10 +255,14 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByLabel("Tipo de teste").selectOption("Segurança");
     await page.getByLabel("Risco").selectOption("Alto");
 
+    // No limite exato, a quebra de linha só cabe se contar como um caractere.
+    const longest = `${"linha\n".repeat(333)}fi`;
+    expect(longest).toHaveLength(2000);
     // Duas gravações seguidas confirmam que o ETag novo chega ao formulário.
-    for (const summary of ["Primeira revisão", "Segunda revisão"]) {
+    for (const summary of [longest, "Segunda revisão"]) {
       await page.getByRole("textbox", { name: "Resumo", exact: true }).fill(summary);
       await page.getByRole("button", { name: "Salvar rascunho" }).click();
+      await expect(async () => expect((await optionalContent())[0]).toBe(summary)).toPass({ timeout: 10_000 });
       await expect(page.getByRole("status")).toContainText("Rascunho salvo");
       await expect(page.getByRole("button", { name: "Salvar rascunho" })).toBeEnabled();
     }

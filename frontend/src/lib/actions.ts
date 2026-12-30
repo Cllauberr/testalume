@@ -10,8 +10,9 @@ import { MAX_TERMS } from "./term-types";
 
 const MODULE = "test-case-library";
 
+// O formulário envia quebra de linha como CRLF, o que mudaria o texto e contaria duas vezes no limite.
 function text(data: FormData, name: string): string {
-  return String(data.get(name) ?? "").trim();
+  return String(data.get(name) ?? "").replaceAll("\r\n", "\n").trim();
 }
 
 function optional(data: FormData, name: string): string | undefined {
@@ -142,8 +143,7 @@ function content(data: FormData) {
     aiAssisted: data.get("aiAssisted") === "on",
     details: {
       kind: "test-case",
-      // O formulário envia quebra de linha como CRLF, o que mudaria o texto e contaria duas vezes no limite.
-      objective: text(data, "objective").replaceAll("\r\n", "\n") || null,
+      objective: text(data, "objective") || null,
       testType: text(data, "testType") || null,
       risk: text(data, "risk") || null,
       priority: text(data, "priority"),
