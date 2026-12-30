@@ -89,6 +89,7 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
         language = "pt-BR",
         origin = "Original",
         aiAssisted = false,
+        sources = Array.Empty<object>(),
         termIds,
         details
     };

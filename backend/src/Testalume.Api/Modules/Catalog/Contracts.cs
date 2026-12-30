@@ -57,8 +57,8 @@ public sealed record VersionContentDto : IValidatableObject
     [Required, ValidateRuntimeType]
     public required VersionDetailsDto Details { get; init; }
 
-    [MaxLength(20)]
-    public IReadOnlyList<SourceDto> Sources { get; init; } = [];
+    [Required, MaxLength(20)]
+    public required IReadOnlyList<SourceDto> Sources { get; init; }
 
     [Required, MaxLength(20)]
     public required IReadOnlyList<Guid> TermIds { get; init; }
@@ -69,7 +69,7 @@ public sealed record VersionContentDto : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Sources is null || Sources.Any(source => source is null))
+        if (Sources is not null && Sources.Any(source => source is null))
         {
             yield return new ValidationResult("Sources must not contain null.", ["sources"]);
         }

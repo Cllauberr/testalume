@@ -769,7 +769,7 @@ components:
     VersionContent:
       type: object
       additionalProperties: false
-      required: [title, language, details, origin, aiAssisted, termIds]
+      required: [title, language, details, origin, aiAssisted, sources, termIds]
       properties:
         origin: { type: string, enum: [Original, External], description: "External exige ao menos uma fonte na submissão." }
         aiAssisted: { type: boolean, description: "Declarado pelo autor; não dispensa revisão humana." }
@@ -778,7 +778,11 @@ components:
         language: { $ref: '#/components/schemas/Language' }
         changeSummary: { type: [string, 'null'], maxLength: 500 }
         details: { $ref: '#/components/schemas/VersionDetails' }
-        sources: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/Source' } }
+        sources:
+          type: array
+          maxItems: 20
+          description: "Obrigatório para que esquecê-lo não apague as fontes; sem fontes, envie `[]`."
+          items: { $ref: '#/components/schemas/Source' }
         termIds:
           type: array
           maxItems: 20

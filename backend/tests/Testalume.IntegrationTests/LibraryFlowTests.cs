@@ -46,6 +46,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         language = "pt-BR",
         origin,
         aiAssisted = false,
+        sources = Array.Empty<object>(),
         termIds = termIds ?? [],
         details = new
         {
@@ -1100,6 +1101,41 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await PutTermsAsync(team.Author.Client, draft, [.. ids.Take(20)]).EnsureStatusAsync(HttpStatusCode.OK);
         Assert.Equal(ids.Take(20).Order(), (await TermIdsAsync(team.Author.Client, draft.Url)).Order());
         await PostVersionAsync(team, published).EnsureStatusAsync(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Sources_are_required_so_that_omitting_them_does_not_erase_the_saved_ones()
+    {
+        var team = await CreateTeamAsync();
+        var published = (await PublishAsync(team)).Draft;
+        var versions = $"/api/v1/resources/{published.ResourceId}/versions";
+        var draft = await ReadDraftAsync(await CreateAsync(team, FullContent()).EnsureStatusAsync(HttpStatusCode.Created));
+
+        var absent = FullContent();
+        absent.AsObject().Remove("sources");
+        var explicitNull = FullContent();
+        explicitNull["sources"] = null;
+        var excessive = FullContent();
+        excessive["sources"] = new JsonArray(
+            [.. Enumerable.Range(0, 21).Select(_ => FullContent()["sources"]![0]!.DeepClone())]);
+        foreach (var content in new[] { absent, explicitNull, excessive })
+        {
+            await CreateAsync(team, content).EnsureStatusAsync(HttpStatusCode.BadRequest);
+            await team.Author.Client.PostAsJsonAsync(versions, content).EnsureStatusAsync(HttpStatusCode.BadRequest);
+            await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, content, draft.ETag)
+                .EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+
+        async Task<int> SourceCountAsync() =>
+            (await (await team.Author.Client.GetAsync(draft.Url).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync())
+                .GetProperty("content").GetProperty("sources").GetArrayLength();
+
+        Assert.Equal(1, await SourceCountAsync());
+        var empty = FullContent();
+        empty["sources"] = new JsonArray();
+        await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, empty, draft.ETag).EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Equal(0, await SourceCountAsync());
+        await team.Author.Client.PostAsJsonAsync(versions, empty).EnsureStatusAsync(HttpStatusCode.Created);
     }
 
     [Fact]

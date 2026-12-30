@@ -693,7 +693,8 @@ export interface components {
             language: components["schemas"]["Language"];
             changeSummary?: string | null;
             details: components["schemas"]["VersionDetails"];
-            sources?: components["schemas"]["Source"][];
+            /** @description Obrigatório para que esquecê-lo não apague as fontes; sem fontes, envie `[]`. */
+            sources: components["schemas"]["Source"][];
             /**
              * @description Tags e tecnologias, sem ordem. Obrigatório para que esquecê-lo não apague os termos; sem termos, envie `[]`.
              *     Termo inexistente responde 400. Termo arquivado só é aceito se alguma versão do mesmo recurso já o usa.
