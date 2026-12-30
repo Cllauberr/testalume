@@ -673,7 +673,8 @@ export interface components {
              * @enum {string}
              */
             kind: "test-case";
-            preconditions?: string[];
+            /** @description Obrigatório para que esquecê-lo não apague as pré-condições; sem pré-condições, envie `[]`. */
+            preconditions: string[];
             steps: components["schemas"]["TestCaseStep"][];
             /** @enum {string} */
             priority: "P0" | "P1" | "P2" | "P3";
@@ -689,9 +690,11 @@ export interface components {
             /** @description Declarado pelo autor; não dispensa revisão humana. */
             aiAssisted: boolean;
             title: string;
-            summary?: string | null;
+            /** @description Obrigatório para que esquecê-lo não apague o resumo; sem resumo, envie `null`. */
+            summary: string | null;
             language: components["schemas"]["Language"];
-            changeSummary?: string | null;
+            /** @description Obrigatório para que esquecê-lo não apague o texto; sem texto, envie `null`. */
+            changeSummary: string | null;
             details: components["schemas"]["VersionDetails"];
             /** @description Obrigatório para que esquecê-lo não apague as fontes; sem fontes, envie `[]`. */
             sources: components["schemas"]["Source"][];
@@ -715,7 +718,8 @@ export interface components {
         CategoryRequest: {
             name: string;
             slug: string;
-            parentCategoryId?: string | null;
+            /** @description Obrigatório para que esquecê-lo não desfaça o vínculo; sem categoria-pai, envie `null`. */
+            parentCategoryId: string | null;
             isPublishable: boolean;
         };
         CategoryAdminResponse: components["schemas"]["CategorySummary"] & {
@@ -967,7 +971,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description Entrada inválida. */
+        /** @description Entrada inválida. Campo obrigatório ausente vem em `errors` pelo caminho, como `initialVersion.sources`. */
         BadRequest: {
             headers: {
                 [name: string]: unknown;

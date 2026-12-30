@@ -680,7 +680,7 @@ components:
     Location: { description: URI do recurso criado., schema: { type: string, format: uri-reference } }
 
   responses:
-    BadRequest: { description: Entrada inválida., content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+    BadRequest: { description: "Entrada inválida. Campo obrigatório ausente vem em `errors` pelo caminho, como `initialVersion.sources`.", content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
     Unauthorized: { description: Identidade ausente ou inválida., content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
     Forbidden: { description: Operação não autorizada., content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
     NotFound: { description: Inexistente ou oculto., content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
@@ -764,10 +764,14 @@ components:
     TestCaseDetails:
       type: object
       additionalProperties: false
-      required: [kind, steps, priority]
+      required: [kind, preconditions, steps, priority]
       properties:
         kind: { type: string, const: test-case }
-        preconditions: { type: array, maxItems: 25, items: { type: string, minLength: 1, maxLength: 1000 } }
+        preconditions:
+          type: array
+          maxItems: 25
+          description: "Obrigatório para que esquecê-lo não apague as pré-condições; sem pré-condições, envie `[]`."
+          items: { type: string, minLength: 1, maxLength: 1000 }
         steps: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/TestCaseStep' } }
         priority: { type: string, enum: [P0, P1, P2, P3] }
     VersionDetails:
@@ -780,14 +784,14 @@ components:
     VersionContent:
       type: object
       additionalProperties: false
-      required: [title, language, details, origin, aiAssisted, sources, termIds]
+      required: [title, summary, language, changeSummary, details, origin, aiAssisted, sources, termIds]
       properties:
         origin: { type: string, enum: [Original, External], description: "External exige ao menos uma fonte na submissão." }
         aiAssisted: { type: boolean, description: "Declarado pelo autor; não dispensa revisão humana." }
         title: { type: string, minLength: 1, maxLength: 200 }
-        summary: { type: [string, 'null'], maxLength: 2000 }
+        summary: { type: [string, 'null'], maxLength: 2000, description: "Obrigatório para que esquecê-lo não apague o resumo; sem resumo, envie `null`." }
         language: { $ref: '#/components/schemas/Language' }
-        changeSummary: { type: [string, 'null'], maxLength: 500 }
+        changeSummary: { type: [string, 'null'], maxLength: 500, description: "Obrigatório para que esquecê-lo não apague o texto; sem texto, envie `null`." }
         details: { $ref: '#/components/schemas/VersionDetails' }
         sources:
           type: array
@@ -822,11 +826,11 @@ components:
     CategoryRequest:
       type: object
       additionalProperties: false
-      required: [name, slug, isPublishable]
+      required: [name, slug, parentCategoryId, isPublishable]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 100 }
-        parentCategoryId: { type: [string, 'null'] }
+        parentCategoryId: { type: [string, 'null'], description: "Obrigatório para que esquecê-lo não desfaça o vínculo; sem categoria-pai, envie `null`." }
         isPublishable: { type: boolean }
     CategoryAdminResponse:
       allOf:
