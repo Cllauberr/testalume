@@ -1,6 +1,6 @@
 # ADR-001: API e interface separadas
 
-**Situação:** em vigor. **Data:** 17/12/2026. A divisão interna da API foi redefinida por D-03 no [plano](../plano-refatoracao.md#decisões).
+**Situação:** em vigor. **Data:** 17/12/2026. A divisão interna da API foi redefinida por [D-03](README.md#decisões-de-29122026).
 
 ## Decisão
 

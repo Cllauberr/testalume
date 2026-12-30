@@ -1,6 +1,6 @@
 # Decisões pendentes
 
-Só o que ainda precisa de resposta. Tarefas já definidas estão no [plano](../plano-refatoracao.md).
+Só o que ainda precisa de resposta.
 
 ## Confirmar escolhas já implementadas
 
@@ -15,20 +15,20 @@ Entraram no código como ponto de partida, sem aprovação explícita:
 
 | Tema | Pergunta | Afeta |
 | --- | --- | --- |
-| Relações | Apontam para o recurso ou para uma versão? Quais tipos e pares são válidos? E quando um lado é arquivado? | R-23 |
-| Tags | Por enquanto são opcionais em todos os módulos. Algum deve exigi-las? | sem tarefa |
-| Categoria | Trocar a categoria de um recurso exige nova versão? | sem tarefa |
-| Endereço público | O slug é único por módulo, por idioma ou por ambos? | R-43 |
-| Confiança e validade | Quais níveis usar e em quanto tempo cada tipo de conteúdo vence? | R-25 |
-| Licenças | Que licenças de fonte são aceitas e como citar o conteúdo? | R-31, R-41 |
-| Coautores | Como convidar sem expor e-mail nem confirmar que a conta existe? | sem tarefa |
-| Divergências de permissão | Mudar o código ou a regra? Ver [autorização](../autorizacao.md#divergências) | sem tarefa |
+| Relações | Apontam para o recurso ou para uma versão? Quais tipos e pares são válidos? E quando um lado é arquivado? | Relações entre recursos |
+| Tags | Por enquanto são opcionais em todos os módulos. Algum deve exigi-las? | A definir |
+| Categoria | Trocar a categoria de um recurso exige nova versão? | A definir |
+| Endereço público | O slug é único por módulo, por idioma ou por ambos? | Páginas públicas |
+| Confiança e validade | Quais níveis usar e em quanto tempo cada tipo de conteúdo vence? | Verificação do conteúdo |
+| Licenças | Que licenças de fonte são aceitas e como citar o conteúdo? | Error Atlas e SchemaVault |
+| Coautores | Como convidar sem expor e-mail nem confirmar que a conta existe? | A definir |
+| Divergências de permissão | Mudar o código ou a regra? Ver [autorização](../autorizacao.md#divergências) | A definir |
 
 ## Resolver antes de um ambiente compartilhado
 
 - **Hospedagem, região e teto de custo.** Candidato estudado, não escolhido: Azure App Service (Linux), PostgreSQL Flexible Server e Key Vault. Confirmar serviços e preço na região antes de decidir.
 - **E-mail:** provedor real. Hoje o envio é simulado e a API só inicia em `Development`.
-- **Sessões e limites:** onde guardar as sessões da interface e as chaves de proteção de dados, e como limitar por usuário (R-17).
+- **Sessões e limites:** onde guardar as sessões da interface e as chaves de proteção de dados, e como limitar por usuário.
 - **Comandos administrativos:** aceito por ora que quem tem acesso ao servidor redefina o segundo fator e conceda papéis sozinho, porque já alcança o banco. Definir quem aprova e como se comprova.
 - **Backup:** frequência, retenção, responsável, perda de dados e tempo de parada aceitáveis.
 - **Fila editorial:** prazo esperado para uma revisão e para uma apelação.

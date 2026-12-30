@@ -1,6 +1,6 @@
 # ADR-006: PostgreSQL como único banco
 
-**Situação:** em vigor. **Data:** 17/12/2026. O catálogo antigo em SQLite foi removido por D-01, no [plano](../plano-refatoracao.md#decisões).
+**Situação:** em vigor. **Data:** 17/12/2026. O catálogo antigo em SQLite foi removido por [D-01](README.md#decisões-de-29122026).
 
 ## Decisão
 

@@ -12,7 +12,6 @@ O repositório nasceu como uma API de catálogo de livros. Essa versão e os doc
 | [Arquitetura](docs/arquitetura.md) | Como o sistema é hoje |
 | [Autorização](docs/autorizacao.md) | Papéis, permissões e comandos administrativos |
 | [Decisões](docs/decisoes/README.md) | Escolhas feitas e [pendentes](docs/decisoes/pendentes.md) |
-| [Plano](docs/plano-refatoracao.md) | Situação e tarefas |
 | [Contrato](contracts/README.md) | OpenAPI e convenções |
 | [Interface](frontend/README.md) | Uso e limitações da interface |
 

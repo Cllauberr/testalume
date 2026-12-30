@@ -1,6 +1,6 @@
 # ADR-003: Nome TESTALUME
 
-**Situação:** provisória. **Data:** 17/12/2026. O repositório já foi renomeado (D-04 no [plano](../plano-refatoracao.md#decisões)).
+**Situação:** provisória. **Data:** 17/12/2026. O repositório já foi renomeado ([D-04](README.md#decisões-de-29122026)).
 
 ## Decisão
 

@@ -1,6 +1,6 @@
 # ADR-002: Interface em Next.js
 
-**Situação:** em vigor, confirmada por D-02 no [plano](../plano-refatoracao.md#decisões). **Data:** 17/12/2026. Reúne o antigo ADR-007, que tratava da troca da interface antiga.
+**Situação:** em vigor, confirmada por [D-02](README.md#decisões-de-29122026). **Data:** 17/12/2026. Reúne o antigo ADR-007, que tratava da troca da interface antiga.
 
 ## Decisão
 
@@ -22,7 +22,7 @@ O servidor Next.js fica entre o navegador e a API:
 
 - Representar carregamento, vazio, erro de validação, sem permissão, não encontrado, conflito e indisponibilidade.
 - Permitir uso por teclado, com foco visível, rótulos e contraste. Ferramenta automática não substitui teste manual.
-- Rascunhos e áreas privadas não podem ser indexados. Endereço legível, metadados e sitemap das páginas públicas são de R-43.
+- Rascunhos e áreas privadas não podem ser indexados. Endereço legível, metadados e sitemap das páginas públicas ainda serão feitos.
 
 ## Alternativas rejeitadas
 

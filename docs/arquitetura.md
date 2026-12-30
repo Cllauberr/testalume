@@ -87,7 +87,7 @@ A branch inteira é comparada com a `main`; na `main`, só o que o push trouxe. 
 
 O banco reforça as regras mais sensíveis: uma versão aberta por recurso, categoria do mesmo módulo, uma apelação por decisão. Triggers impedem alterar ou apagar `ReviewEvents`, `AvailabilityEvents` e `AdministrativeAuditEvents`.
 
-Editar os detalhes ou os termos troca também a `Revision` da versão, que gera o `ETag`. Fornecedores e relações não existem ainda (R-22 e R-23).
+Editar os detalhes ou os termos troca também a `Revision` da versão, que gera o `ETag`. Fornecedores e relações não existem ainda.
 
 ## Ciclo de publicação
 
@@ -98,7 +98,7 @@ Editar os detalhes ou os termos troca também a `Revision` da versão, que gera 
 
 O público vê só a versão publicada vigente de recurso `Active` em categoria publicável. Estados e regras: [ADR-008](decisoes/ADR-008-nucleo-compartilhado.md). Quem pode o quê: [autorização](autorizacao.md).
 
-A busca pública procura o texto no título e no resumo, com filtros de módulo, categoria e idioma. **Plano:** ampliar em R-24.
+A busca pública procura o texto no título e no resumo, com filtros de módulo, categoria e idioma. **Previsto:** buscar também no conteúdo e por tag e tecnologia.
 
 ## Conta e sessão
 
@@ -114,5 +114,5 @@ A busca pública procura o texto no título e no resumo, com filtros de módulo,
 ## Limites atuais
 
 - A API só inicia em `Development`, porque o e-mail é gravado em arquivo local.
-- As sessões da interface ficam na memória de um processo: somem ao reiniciar e não são compartilhadas (R-17).
+- As sessões da interface ficam na memória de um processo: somem ao reiniciar e não são compartilhadas.
 - Não há ambiente publicado, backup automático, teste de carga nem verificação automática de acessibilidade.

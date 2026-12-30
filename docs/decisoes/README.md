@@ -1,6 +1,6 @@
 # Decisões
 
-Cada ADR registra uma escolha, o motivo e o que ela impede. As decisões D-01 a D-04, mais recentes, ficam no [plano](../plano-refatoracao.md#decisões) e prevalecem em caso de conflito. O que ainda falta decidir está em [pendentes](pendentes.md).
+Cada ADR registra uma escolha, o motivo e o que ela impede. As decisões D-01 a D-04, mais recentes, ficam [no fim desta página](#decisões-de-29122026) e prevalecem em caso de conflito. O que ainda falta decidir está em [pendentes](pendentes.md).
 
 | ADR | Decisão | Situação em 29/12/2026 |
 | --- | --- | --- |
@@ -15,3 +15,12 @@ Cada ADR registra uma escolha, o motivo e o que ela impede. As decisões D-01 a 
 | [009](ADR-009-autorizacao.md) | Papel, permissão e escopo por módulo | Em vigor em parte; ver divergências em [autorização](../autorizacao.md#divergências) |
 
 Um ADR novo recebe o próximo número livre. Quando uma decisão mudar, atualize a situação aqui e no próprio arquivo.
+
+## Decisões de 29/12/2026
+
+| ID | Escolha |
+| --- | --- |
+| D-01 | Remover o código do catálogo de livros, guardado na tag `catalogo-livros-final` |
+| D-02 | Manter a interface em Next.js: já funciona, e as páginas públicas precisam aparecer em buscadores |
+| D-03 | Dividir o backend em pastas por módulo, com testes de arquitetura, em vez de quatro projetos por camada. Reavaliar após o MVP |
+| D-04 | Renomear o repositório para `testalume`, já feito. O nome segue provisório até a consulta de marca e domínio |

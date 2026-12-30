@@ -18,3 +18,6 @@ appsettings.*.Local.json
 
 # Sobras da pasta que virou frontend/
 /web/
+
+# Plano de trabalho local
+/docs/plano-refatoracao.md

@@ -139,7 +139,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByRole("button", { name: "Criar rascunho" }).click();
     await expect(page.getByTestId("status")).toHaveText("Draft");
 
-    // A tela ainda não associa termos (R-21e): a API os põe no rascunho e a tela precisa preservá-los.
+    // A tela ainda não associa termos: a API os põe no rascunho e a tela precisa preservá-los.
     const draftUrl = new URL(page.url()).pathname.replace(/^\/author\/(.+)\/(\d+)$/, "/resources/$1/versions/$2");
     const challenge = await call(request, "POST", "/identity/sessions", undefined, { email: admin, password });
     const adminSession = await call(request, "POST", "/identity/sessions/mfa", undefined, {

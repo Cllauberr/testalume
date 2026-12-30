@@ -21,11 +21,9 @@ TESTALUME é uma plataforma para encontrar, entender, conferir e reutilizar conh
 | A11y Atlas | Critérios de acessibilidade em forma testável | 3 |
 | Integration Map | Como produtos e serviços se integram | 3 |
 
-As tarefas e a ordem de execução estão no [plano](plano-refatoracao.md#tarefas).
-
 ## Campos previstos
 
-Ponto de partida para o contrato de R-31 e R-41, não esquema fechado.
+Ponto de partida para o contrato do Error Atlas e do SchemaVault, não esquema fechado.
 
 **Error Atlas**
 
