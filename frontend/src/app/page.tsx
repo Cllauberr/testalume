@@ -41,10 +41,13 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <div className="row">
           <label>
             Pesquisar
-            <input type="search" name="q" defaultValue={q} maxLength={100} />
+            <input type="search" name="q" defaultValue={q} maxLength={100} aria-describedby="ajuda-busca" />
           </label>
           <button type="submit" className="button">Buscar</button>
         </div>
+        <p id="ajuda-busca" className="muted">
+          Procura no título, no resumo, no conteúdo e no nome das tags, tecnologias e fornecedores. O caso precisa ter todas as palavras.
+        </p>
         {activeTerms.length > 0 && (
           <details>
             <summary className="cursor-pointer">Filtrar por tags, tecnologias e fornecedores</summary>

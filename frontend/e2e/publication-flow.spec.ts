@@ -285,7 +285,9 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
 
     await page.context().clearCookies();
     await page.goto("/");
-    await page.getByLabel("Pesquisar").fill(run);
+    await expect(page.getByLabel("Pesquisar")).toHaveAccessibleDescription(/nome das tags, tecnologias e fornecedores/);
+    // Uma palavra só está no título; as outras, no nome da tecnologia.
+    await page.getByLabel("Pesquisar").fill(`bloqueio ${technology}`);
     await page.getByRole("button", { name: "Buscar" }).click();
     await page.getByRole("link", { name: title }).click();
     await expect(page.getByText("O acesso fica bloqueado por cinco minutos")).toBeVisible();
