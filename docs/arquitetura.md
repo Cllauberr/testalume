@@ -59,7 +59,7 @@ Um tipo fora de `Modules`, `Infrastructure` e `Migrations` faz o teste falhar; a
 
 1. **Contrato:** acrescente a chave em `ModuleKey` e o esquema dos detalhes, com `kind` fixo, em `VersionDetails` (`oneOf` e `mapping`). Rode `npm run types`.
 2. **Pasta `Modules/<Nome>`:** a entidade, derivada de `VersionDetails`; o DTO, derivado de `VersionDetailsDto`, com as validações e sem o campo `kind`; e a configuração do EF, com o nome da tabela.
-3. **Registro:** uma classe derivada de `ContentModule<Entidade, Dto>`, com a chave, o `kind` e a conversão entre os dois. Em `Program.cs`, `AddSingleton<ContentModule, ...>()`.
+3. **Registro:** uma classe derivada de `ContentModule<Entidade, Dto>`, com a chave, o `kind`, a conversão entre os dois e os textos que a busca deve achar. Em `Program.cs`, `AddSingleton<ContentModule, ...>()`.
 4. **Migration:** `dotnet ef migrations add <Nome>`. Deve apenas criar a tabela do módulo.
 5. **Testes e telas:** cubra as regras próprias. O fluxo comum já é coberto; `ContentModuleTests` o percorre com um módulo fictício.
 
@@ -98,7 +98,7 @@ Editar os detalhes ou os termos troca também a `Revision` da versão, que gera 
 
 O público vê só a versão publicada vigente de recurso `Active` em categoria publicável. Estados e regras: [ADR-008](decisoes/ADR-008-nucleo-compartilhado.md). Quem pode o quê: [autorização](autorizacao.md).
 
-A busca pública procura o texto no título e no resumo, com filtros de módulo, categoria, idioma e termos (tag, tecnologia e fornecedor). Com vários termos, o recurso precisa ter todos. **Previsto:** buscar o texto também no conteúdo, nas tags e nas tecnologias.
+A busca pública exige todas as palavras digitadas, em qualquer ordem, no título, no resumo ou no conteúdo do módulo, sem diferenciar acentos nem maiúsculas. Tem filtros de módulo, categoria, idioma e termos (tag, tecnologia e fornecedor). Com vários termos, o recurso precisa ter todos. O texto pesquisável de cada versão é gravado com o rascunho, já normalizado, em `VersionSearchTexts`, com índice de trigramas (`pg_trgm`). **Previsto:** achar as palavras também no nome das tags, tecnologias e fornecedores.
 
 ## Conta e sessão
 
