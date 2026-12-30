@@ -1,14 +1,15 @@
 import { ActionForm } from "@/components/action-form";
 import { saveCategory } from "@/lib/actions";
-import { load, type Schemas } from "@/lib/api";
+import { loadAll, type Schemas } from "@/lib/api";
 
 export const metadata = { title: "Categorias" };
 
 type Category = Schemas["CategoryAdminResponse"];
 
 export default async function CategoriesPage() {
-  const { data } = await load<{ items: Category[] }>(
-    "/api/v1/taxonomies/test-case-library/categories?includeUnpublished=true&pageSize=100",
+  // Com a lista incompleta, uma categoria-pai ausente do seletor seria apagada ao salvar a filha.
+  const categories = await loadAll<Category>(
+    "/api/v1/taxonomies/test-case-library/categories?includeUnpublished=true",
   );
 
   return (
@@ -16,12 +17,12 @@ export default async function CategoriesPage() {
       <h1>Categorias</h1>
       <section className="card">
         <h2>Nova categoria</h2>
-        <CategoryForm categories={data.items} />
+        <CategoryForm categories={categories} />
       </section>
-      {data.items.map((category) => (
+      {categories.map((category) => (
         <section key={category.categoryId} className="card">
           <h2>{category.name}</h2>
-          <CategoryForm category={category} categories={data.items} />
+          <CategoryForm category={category} categories={categories} />
         </section>
       ))}
     </>

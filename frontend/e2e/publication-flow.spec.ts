@@ -59,6 +59,54 @@ async function signIn(page: Page, email: string) {
   await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
 }
 
+async function passwordStep(page: Page, email: string) {
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha").fill(password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByLabel("Tipo de código")).toBeVisible();
+}
+
+async function recoveryCodeStep(page: Page, code: string) {
+  await page.getByLabel("Tipo de código").selectOption("recoveryCode");
+  await page.getByLabel("Código", { exact: true }).fill(code);
+  await page.getByRole("button", { name: "Verificar" }).click();
+  await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
+}
+
+async function enableMfa(page: Page): Promise<string[]> {
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Configurar segundo fator" }).click();
+  const key = await page.getByTestId("totp-key").innerText();
+  await page.getByLabel("Código").fill(totp(key));
+  await page.getByRole("button", { name: "Ativar" }).click();
+  const codes = page.getByRole("list", { name: "Códigos de recuperação" });
+  await expect(codes).toBeVisible();
+  return codes.locator("code").allInnerTexts();
+}
+
+/** Cria um administrador, entra com ele no navegador e devolve um token dele para a API. */
+async function signInAsNewAdmin(page: Page, request: APIRequestContext, email: string): Promise<string> {
+  await register(page, email);
+  grant(email, "EditorialAdmin");
+  await signIn(page, email);
+  const [webCode, apiCode] = await enableMfa(page);
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await passwordStep(page, email);
+  await recoveryCodeStep(page, webCode);
+  return adminToken(request, email, apiCode);
+}
+
+async function adminToken(request: APIRequestContext, email: string, code: string): Promise<string> {
+  const challenge = await call(request, "POST", "/identity/sessions", undefined, { email, password });
+  const session = await call(request, "POST", "/identity/sessions/mfa", undefined, {
+    challengeToken: challenge.body.challengeToken,
+    code,
+    method: "recoveryCode",
+  });
+  return session.body.accessToken;
+}
+
 async function call(request: APIRequestContext, method: string, url: string, token?: string, data?: unknown, ifMatch?: string) {
   const response = await request.fetch(`http://localhost:5099/api/v1${url}`, {
     method,
@@ -82,35 +130,18 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
 
   await test.step("administrador ativa o segundo fator e cria a categoria", async () => {
     await signIn(page, admin);
-    await page.goto("/account");
-    await page.getByRole("button", { name: "Configurar segundo fator" }).click();
-    const key = await page.getByTestId("totp-key").innerText();
-    await page.getByLabel("Código").fill(totp(key));
-    await page.getByRole("button", { name: "Ativar" }).click();
-    const codes = page.getByRole("list", { name: "Códigos de recuperação" });
-    await expect(codes).toBeVisible();
-    const recoveryCode = await codes.locator("code").first().innerText();
-    apiRecoveryCode = await codes.locator("code").nth(1).innerText();
+    const [recoveryCode, apiCode] = await enableMfa(page);
+    apiRecoveryCode = apiCode;
 
     // Um código errado invalida o desafio; um novo login precisa oferecer outro.
-    async function passwordStep() {
-      await page.getByLabel("E-mail").fill(admin);
-      await page.getByLabel("Senha").fill(password);
-      await page.getByRole("button", { name: "Entrar" }).click();
-      await expect(page.getByLabel("Tipo de código")).toBeVisible();
-    }
-
     await page.context().clearCookies();
     await page.goto("/login");
-    await passwordStep();
+    await passwordStep(page, admin);
     await page.getByLabel("Código", { exact: true }).fill("000000");
     await page.getByRole("button", { name: "Verificar" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Código inválido" })).toBeVisible();
-    await passwordStep();
-    await page.getByLabel("Tipo de código").selectOption("recoveryCode");
-    await page.getByLabel("Código", { exact: true }).fill(recoveryCode);
-    await page.getByRole("button", { name: "Verificar" }).click();
-    await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
+    await passwordStep(page, admin);
+    await recoveryCodeStep(page, recoveryCode);
 
     await page.goto("/admin/categories");
     const form = page.locator("section", { has: page.getByRole("heading", { name: "Nova categoria" }) });
@@ -144,16 +175,11 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
 
     // A tela ainda não associa termos: a API os põe no rascunho e a tela precisa preservá-los.
     const draftUrl = new URL(page.url()).pathname.replace(/^\/author\/(.+)\/(\d+)$/, "/resources/$1/versions/$2");
-    const challenge = await call(request, "POST", "/identity/sessions", undefined, { email: admin, password });
-    const adminSession = await call(request, "POST", "/identity/sessions/mfa", undefined, {
-      challengeToken: challenge.body.challengeToken,
-      code: apiRecoveryCode,
-      method: "recoveryCode",
-    });
+    const taxonomyToken = await adminToken(request, admin, apiRecoveryCode);
     const termIds: string[] = [];
     for (const type of ["Tag", "Technology"]) {
       const term = { type, name: `${type} ${run}`, slug: `termo-${run}` };
-      termIds.push((await call(request, "POST", "/terms", adminSession.body.accessToken, term)).body.termId);
+      termIds.push((await call(request, "POST", "/terms", taxonomyToken, term)).body.termId);
     }
     const token = (await call(request, "POST", "/identity/sessions", undefined, { email: author, password })).body.accessToken;
     const draft = await call(request, "GET", draftUrl, token);
@@ -223,4 +249,24 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await expect(page.getByText("O acesso fica bloqueado por cinco minutos")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Arquivar" })).toHaveCount(0);
   });
+});
+
+test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página de categorias", async ({ page, request }) => {
+  const token = await signInAsNewAdmin(page, request, `categories-${run}@example.test`);
+  const categories = "/taxonomies/test-case-library/categories";
+  const create = async (name: string, slug: string, parentCategoryId?: string) =>
+    (await call(request, "POST", categories, token, { name, slug, parentCategoryId, isPublishable: false })).body.categoryId;
+  for (let i = 0; i < 100; i++) await create(`Lote ${i}`, `lote-${run}-${i}`);
+  const parentId = await create(`Zona ${run}`, `zona-${run}`);
+  await create(`Filha ${run}`, `filha-${run}`, parentId);
+
+  await page.goto("/admin/categories");
+  const child = page.locator("section", { has: page.locator(`input[name="slug"][value="filha-${run}"]`) });
+  await child.getByLabel("Nome").fill(`Filha editada ${run}`);
+  await child.getByRole("button", { name: "Salvar" }).click();
+  await expect(child.getByRole("status")).toContainText("Categoria salva");
+
+  await page.reload();
+  await expect(child.getByLabel("Nome")).toHaveValue(`Filha editada ${run}`);
+  await expect(child.getByLabel("Categoria-pai")).toHaveValue(parentId);
 });

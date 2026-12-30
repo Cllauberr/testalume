@@ -49,6 +49,16 @@ export async function load<T>(path: string, options: Options = {}): Promise<{ da
   throw new Error(`A API respondeu ${result.status}.`);
 }
 
+/** Lê todas as páginas de uma listagem; `path` já traz algum filtro na consulta. */
+export async function loadAll<T>(path: string): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; ; page++) {
+    const { data } = await load<{ items: T[]; hasNext: boolean }>(`${path}&page=${page}&pageSize=100`);
+    items.push(...data.items);
+    if (!data.hasNext) return items;
+  }
+}
+
 export const getMe = cache(async (): Promise<Me | null> => {
   if (!(await accessToken())) return null;
   const result = await api<Me>("/api/v1/identity/me");
