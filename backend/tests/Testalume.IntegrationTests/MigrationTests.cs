@@ -75,6 +75,57 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task Existing_versions_and_terms_are_kept_and_start_unlinked()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var migrator = context.GetService<IMigrator>();
+        const string before = "TaxonomyTerms";
+        const string rows = """
+            SELECT to_jsonb(v)::text AS "Value" FROM "ResourceVersions" v
+            UNION ALL SELECT to_jsonb(d)::text FROM "TestCaseDetails" d
+            UNION ALL SELECT to_jsonb(t)::text FROM "TaxonomyTerms" t
+            """;
+        const string link = """
+            INSERT INTO "VersionTerms" ("ResourceId", "VersionNumber", "TermId")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 1, '00000000-0000-0000-0000-0000000000e1')
+            """;
+        await migrator.MigrateAsync(before);
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "TaxonomyTerms" ("Id", "Type", "Name", "Slug", "IsActive", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000e1', 'Tag', 'Antigo', 'antigo', false, gen_random_uuid());
+            INSERT INTO "TaxonomyCategories" ("Id", "ModuleKey", "Name", "Slug", "IsPublishable", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000c1', 'test-case-library', 'c', 'c', true, gen_random_uuid());
+            INSERT INTO "Resources" ("Id", "ModuleKey", "CategoryId", "Availability", "PublishedVersionNumber", "CreatedAt", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 'test-case-library', '00000000-0000-0000-0000-0000000000c1',
+                'Active', 1, now(), gen_random_uuid());
+            INSERT INTO "ResourceVersions" ("ResourceId", "Number", "Status", "Title", "Slug", "Language", "Origin", "AiAssisted",
+                "CreatedAt", "UpdatedAt", "PublishedAt", "Revision", "Sources")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 1, 'Published', 'Título', 'titulo', 'pt-BR', 'Original', false,
+                now(), now(), now(), gen_random_uuid(), '[]');
+            INSERT INTO "TestCaseDetails" ("ResourceId", "VersionNumber", "Priority", "Preconditions", "Steps")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 1, 'P1', ARRAY['um'], '[]');
+            """);
+        var expected = await context.Database.SqlQueryRaw<string>(rows).ToListAsync();
+        Assert.Equal(3, expected.Count);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        var version = await context.ResourceVersions.AsNoTracking().Include(v => v.Terms).SingleAsync();
+        Assert.Empty(version.Terms);
+        await context.Database.ExecuteSqlRawAsync(link);
+        var repeated = await Assert.ThrowsAsync<PostgresException>(() => context.Database.ExecuteSqlRawAsync(link));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, repeated.SqlState);
+        Assert.False(context.Database.HasPendingModelChanges());
+
+        await migrator.MigrateAsync(before);
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+    }
+
+    [Fact]
     public async Task Test_case_details_survive_the_move_to_their_own_table_and_back()
     {
         await using var factory = new ApiFactory();

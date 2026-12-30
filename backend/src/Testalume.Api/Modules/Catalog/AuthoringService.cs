@@ -75,8 +75,12 @@ public sealed class AuthoringService(
     {
         var version = await FindOwnDraftAsync(
             resourceId, number, ifMatch, actor, Permissions.ResourceEditOwn, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         mapper.Apply(version, version.Resource!.ModuleKey, content, time.GetUtcNow());
+        // A versão vai antes dos termos: a Revision recusa a edição atrasada, que senão repetiria um termo já gravado.
         await SaveDraftAsync(cancellationToken);
+        await SaveTermsAsync(version, content.TermIds, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return await ToResultAsync(version, version.Resource.ModuleKey, cancellationToken);
     }
 
@@ -162,8 +166,42 @@ public sealed class AuthoringService(
             IsPrimary = true
         });
         context.ResourceVersions.Add(version);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
+        await SaveTermsAsync(version, content.TermIds, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return await ToResultAsync(version, resource.ModuleKey, cancellationToken);
+    }
+
+    private async Task SaveTermsAsync(
+        ResourceVersion version, IReadOnlyList<Guid> termIds, CancellationToken cancellationToken)
+    {
+        // A trava, até o fim da transação, impede que um termo seja arquivado entre esta leitura e a gravação.
+        var terms = await context.TaxonomyTerms
+            .FromSql($"""SELECT * FROM "TaxonomyTerms" WHERE "Id" = ANY({termIds.ToArray()}) FOR SHARE""")
+            .ToListAsync(cancellationToken);
+        if (terms.Count != termIds.Count)
+        {
+            throw ApiException.Invalid("A term does not exist.");
+        }
+
+        var archived = terms.Where(t => !t.IsActive).Select(t => t.Id).ToList();
+        if (archived.Count > 0)
+        {
+            var inUse = await context.ResourceVersions
+                .Where(v => v.ResourceId == version.ResourceId)
+                .SelectMany(v => v.Terms)
+                .Where(t => archived.Contains(t.Id))
+                .Select(t => t.Id).Distinct()
+                .CountAsync(cancellationToken);
+            if (inUse != archived.Count)
+            {
+                throw ApiException.Invalid("An archived term can only be kept where the resource already uses it.");
+            }
+        }
+
+        version.Terms = terms;
+        await context.SaveChangesAsync(cancellationToken);
     }
 
     private async Task<(ResourceVersion Version, bool IsContributor)> FindVisibleAsync(
@@ -173,6 +211,8 @@ public sealed class AuthoringService(
             .Include(v => v.Resource)
             .Include(v => v.Details)
             .Include(v => v.Contributors)
+            .Include(v => v.Terms)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(v => v.ResourceId == resourceId && v.Number == number, cancellationToken)
             ?? throw ApiException.NotFound();
         var module = version.Resource!.ModuleKey;
@@ -244,8 +284,8 @@ public sealed class AuthoringService(
                 select new ReviewFeedbackResponse(review.Decision, review.Comment, review.CreatedAt))
             .ToListAsync(cancellationToken);
         var body = new VersionResponse(
-            version.ResourceId, version.Number, version.Status, mapper.Content(version, moduleKey), version.UpdatedAt,
-            feedback);
+            version.ResourceId, version.Number, version.Status, mapper.Content(version, moduleKey),
+            ContentMapper.Terms(version.Terms), version.UpdatedAt, feedback);
         return new VersionResult(body, ETag(version));
     }
 }

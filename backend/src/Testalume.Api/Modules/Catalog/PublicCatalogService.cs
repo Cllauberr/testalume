@@ -47,13 +47,14 @@ public sealed class PublicCatalogService(TestalumeDbContext context, ContentMapp
     {
         var found = await Published()
             .Where(x => x.Resource.Id == resourceId)
-            .Select(x => new { Row = x, x.Version.Details })
+            .Select(x => new { Row = x, x.Version.Details, x.Version.Terms })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ApiException.NotFound();
         var item = ToListItem(found.Row);
         return new ResourceResponse(
             item.ResourceId, item.ModuleKey, item.Category, item.Version,
-            mapper.Details(found.Details!, item.ModuleKey), ContentMapper.Sources(found.Row.Version));
+            mapper.Details(found.Details!, item.ModuleKey), ContentMapper.Sources(found.Row.Version),
+            ContentMapper.Terms(found.Terms));
     }
 
     private IQueryable<PublishedRow> Published() =>

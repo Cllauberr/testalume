@@ -73,6 +73,15 @@ internal sealed class ResourceVersionConfiguration : IEntityTypeConfiguration<Re
         builder.HasMany(v => v.Contributors).WithOne()
             .HasForeignKey(c => new { c.ResourceId, c.VersionNumber })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(v => v.Terms).WithMany().UsingEntity(
+            "VersionTerms",
+            right => right.HasOne(typeof(TaxonomyTerm)).WithMany()
+                .HasForeignKey("TermId")
+                .OnDelete(DeleteBehavior.Restrict),
+            left => left.HasOne(typeof(ResourceVersion)).WithMany()
+                .HasForeignKey("ResourceId", "VersionNumber")
+                .OnDelete(DeleteBehavior.Restrict),
+            join => join.HasKey("ResourceId", "VersionNumber", "TermId"));
     }
 }
 

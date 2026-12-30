@@ -83,12 +83,13 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
         steps = new[] { new { order = 1, action = "a", expectedResult = "b" } }
     };
 
-    private static object Content(object details) => new
+    private static object Content(object details, params string[] termIds) => new
     {
         title = "Item",
         language = "pt-BR",
         origin = "Original",
         aiAssisted = false,
+        termIds,
         details
     };
 
@@ -128,11 +129,15 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
     {
         var (author, categoryId) = await CreateAuthorAsync(Module);
         var reviewer = await factory.CreateUserAsync((Roles.Reviewer, Module));
+        // Os termos são da plataforma toda: este foi criado por quem administra outro módulo.
+        var admin = await (await factory.CreateUserAsync((Roles.EditorialAdmin, TestCases))).EnableMfaAsync();
+        var term = await (await admin.Client.PostAsJsonAsync("/api/v1/terms", new { type = "Tag", name = "Comum", slug = $"t-{Guid.NewGuid():N}" })
+            .EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync();
         var created = await CreateAsync(author, Module, categoryId, Sample("E-1")).EnsureStatusAsync(HttpStatusCode.Created);
         var versionUrl = created.Headers.Location!.ToString();
         var resourceId = (await created.ReadJsonAsync()).GetProperty("resourceId").GetString();
 
-        var edit = new HttpRequestMessage(HttpMethod.Put, versionUrl) { Content = JsonContent.Create(Content(Sample("E-2"))) };
+        var edit = new HttpRequestMessage(HttpMethod.Put, versionUrl) { Content = JsonContent.Create(Content(Sample("E-2"), term.GetProperty("termId").GetString()!)) };
         edit.Headers.IfMatch.Add(created.Headers.ETag!);
         var edited = await author.Client.SendAsync(edit).EnsureStatusAsync(HttpStatusCode.OK);
         var submit = new HttpRequestMessage(HttpMethod.Post, $"{versionUrl}/submissions");
@@ -147,7 +152,9 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
         await reviewer.Client.PostAsync($"{submissionUrl}/approve", null).EnsureStatusAsync(HttpStatusCode.OK);
 
         var anonymous = factory.CreateClient();
-        AssertSample("E-2", (await GetAsync(anonymous, $"/api/v1/resources/{resourceId}")).GetProperty("details"));
+        var published = await GetAsync(anonymous, $"/api/v1/resources/{resourceId}");
+        AssertSample("E-2", published.GetProperty("details"));
+        Assert.Equal("Comum", Assert.Single(published.GetProperty("terms").EnumerateArray()).GetProperty("name").GetString());
         Assert.Single((await GetAsync(anonymous, $"/api/v1/resources?moduleKey={Module}")).GetProperty("items").EnumerateArray());
         Assert.Empty((await GetAsync(anonymous, $"/api/v1/resources?moduleKey={TestCases}&categoryId={categoryId}"))
             .GetProperty("items").EnumerateArray());

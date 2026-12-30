@@ -6,6 +6,7 @@ namespace Testalume.Modules.Catalog;
 
 public sealed class ContentMapper(IEnumerable<ContentModule> modules)
 {
+    /// <summary>Não altera os termos, que dependem do banco.</summary>
     public void Apply(ResourceVersion version, string moduleKey, VersionContentDto content, DateTimeOffset now)
     {
         version.Title = content.Title.Trim();
@@ -32,7 +33,7 @@ public sealed class ContentMapper(IEnumerable<ContentModule> modules)
         version.Revision = Guid.NewGuid();
     }
 
-    /// <summary>Exige <see cref="ResourceVersion.Details"/> carregado.</summary>
+    /// <summary>Exige <see cref="ResourceVersion.Details"/> e <see cref="ResourceVersion.Terms"/> carregados.</summary>
     public VersionContentDto Content(ResourceVersion version, string moduleKey) => new()
     {
         Title = version.Title,
@@ -42,7 +43,8 @@ public sealed class ContentMapper(IEnumerable<ContentModule> modules)
         Origin = version.Origin,
         AiAssisted = version.AiAssisted,
         Details = Details(version.Details!, moduleKey),
-        Sources = Sources(version)
+        Sources = Sources(version),
+        TermIds = Terms(version.Terms).Select(t => t.TermId).ToList()
     };
 
     public VersionDetailsDto Details(VersionDetails details, string moduleKey) => Module(moduleKey).Read(details);
@@ -58,6 +60,11 @@ public sealed class ContentMapper(IEnumerable<ContentModule> modules)
             SourceVersion = s.SourceVersion,
             License = s.License
         })
+        .ToList();
+
+    public static List<TermResponse> Terms(IEnumerable<TaxonomyTerm> terms) => terms
+        .OrderBy(t => t.Name, StringComparer.InvariantCultureIgnoreCase).ThenBy(t => t.Id)
+        .Select(t => new TermResponse(t.Id, t.Type, t.Name, t.Slug))
         .ToList();
 
     public static string Slugify(string title)

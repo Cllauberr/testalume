@@ -51,7 +51,7 @@ public sealed class ReviewService(
 
         return new ModerationSubmissionResponse(
             submission.Id, submission.ResourceId, submission.VersionNumber, version.Status, submission.SubmittedAt,
-            mapper.Content(version, module), canDecide);
+            mapper.Content(version, module), ContentMapper.Terms(version.Terms), canDecide);
     }
 
     public async Task<ReviewDecisionResponse> DecideAsync(
@@ -123,6 +123,8 @@ public sealed class ReviewService(
             .Include(s => s.Version!).ThenInclude(v => v.Resource)
             .Include(s => s.Version!).ThenInclude(v => v.Contributors)
             .Include(s => s.Version!).ThenInclude(v => v.Details)
+            .Include(s => s.Version!).ThenInclude(v => v.Terms)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(s => s.Id == submissionId, cancellationToken)
             ?? throw ApiException.NotFound();
         var scope = await access.ScopeAsync(actor, Permissions.ReviewQueueRead, cancellationToken);

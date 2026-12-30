@@ -40,12 +40,13 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         return new Team(admin, author, reviewer, category.GetProperty("categoryId").GetString()!, category.GetProperty("etag").GetString()!);
     }
 
-    private static object Content(string title, string origin = "Original") => new
+    private static object Content(string title, string origin = "Original", string[]? termIds = null) => new
     {
         title,
         language = "pt-BR",
         origin,
         aiAssisted = false,
+        termIds = termIds ?? [],
         details = new
         {
             kind = "test-case",
@@ -528,20 +529,20 @@ public sealed class LibraryFlowTests(ApiFactory factory)
     }
 
     /// <summary>
-    /// Inicia uma ação concorrente logo antes da primeira gravação e dá tempo para ela terminar, a menos que o banco a faça esperar.
+    /// Inicia uma ação concorrente logo antes da gravação indicada e dá tempo para ela terminar, a menos que o banco a faça esperar.
     /// </summary>
-    private WebApplicationFactory<Program> StartedBeforeSave(Func<Task> action) =>
+    private WebApplicationFactory<Program> StartedBeforeSave(Func<Task> action, int save = 1) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.ConfigureDbContext<TestalumeDbContext>(options => options.AddInterceptors(new StartBeforeSave(action)))));
+            services.ConfigureDbContext<TestalumeDbContext>(options => options.AddInterceptors(new StartBeforeSave(action, save)))));
 
-    private sealed class StartBeforeSave(Func<Task> action) : SaveChangesInterceptor
+    private sealed class StartBeforeSave(Func<Task> action, int save) : SaveChangesInterceptor
     {
-        private int _started;
+        private int _saves;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (Interlocked.Exchange(ref _started, 1) == 0)
+            if (Interlocked.Increment(ref _saves) == save)
             {
                 await Task.WhenAny(action(), Task.Delay(TimeSpan.FromSeconds(1), cancellationToken));
             }
@@ -968,6 +969,230 @@ public sealed class LibraryFlowTests(ApiFactory factory)
 
         await second!.EnsureStatusAsync(HttpStatusCode.Created);
         Assert.Single((await ListTermsAsync(admin.Client, "&includeArchived=true")).Select(ReadTerm), t => t.Slug == slug);
+    }
+
+    private static object ContentWith(params string[] termIds) => Content("Caso com termos", termIds: termIds);
+
+    private static async Task<Draft> CreateDraftWithAsync(Team team, params string[] termIds) =>
+        await ReadDraftAsync(await CreateAsync(team, JsonSerializer.SerializeToNode(ContentWith(termIds))!)
+            .EnsureStatusAsync(HttpStatusCode.Created));
+
+    private static Task<HttpResponseMessage> PutTermsAsync(HttpClient client, Draft draft, params string[] termIds) =>
+        SendAsync(client, HttpMethod.Put, draft.Url, ContentWith(termIds), draft.ETag);
+
+    private static Task<HttpResponseMessage> PostVersionAsync(Team team, Draft draft, params string[] termIds) =>
+        team.Author.Client.PostAsJsonAsync($"/api/v1/resources/{draft.ResourceId}/versions", ContentWith(termIds));
+
+    private static async Task<List<string>> TermNamesAsync(HttpClient client, string url) =>
+        [.. (await (await client.GetAsync(url).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync())
+            .GetProperty("terms").EnumerateArray().Select(t => t.GetProperty("name").GetString()!)];
+
+    private static async Task<List<string>> TermIdsAsync(HttpClient client, string url) =>
+        [.. (await (await client.GetAsync(url).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync())
+            .GetProperty("content").GetProperty("termIds").EnumerateArray().Select(t => t.GetString()!)];
+
+    private static async Task<TermState> RenameTermAsync(TestUser admin, TermState term, string name, bool isActive = true) =>
+        await ReadTermAsync(await EditTermAsync(admin.Client, term, term.ETag, name, isActive: isActive)
+            .EnsureStatusAsync(HttpStatusCode.OK));
+
+    [Fact]
+    public async Task Terms_follow_the_version_and_the_public_sees_the_old_ones_until_approval()
+    {
+        var team = await CreateTeamAsync();
+        var anonymous = factory.CreateClient();
+        var tag = await RenameTermAsync(team.Admin, await CreateTermAsync(team.Admin), "B tag");
+        var technology = await RenameTermAsync(team.Admin, await CreateTermAsync(team.Admin, "Technology"), "A tecnologia");
+        var other = await RenameTermAsync(team.Admin, await CreateTermAsync(team.Admin), "C nova");
+
+        var first = await CreateDraftWithAsync(team, tag.Id, technology.Id);
+        Assert.Equal(["A tecnologia", "B tag"], await TermNamesAsync(team.Author.Client, first.Url));
+        Assert.Equal([technology.Id, tag.Id], await TermIdsAsync(team.Author.Client, first.Url));
+        var submission = await SubmitAsync(team, first);
+        var submissionUrl = $"/api/v1/moderation/submissions/{submission}";
+        Assert.Equal(["A tecnologia", "B tag"], await TermNamesAsync(team.Reviewer.Client, submissionUrl));
+        Assert.Equal([technology.Id, tag.Id], await TermIdsAsync(team.Reviewer.Client, submissionUrl));
+        await DecideAsync(team.Reviewer, submission, "approve").EnsureStatusAsync(HttpStatusCode.OK);
+
+        var publicUrl = $"/api/v1/resources/{first.ResourceId}";
+        var term = (await (await anonymous.GetAsync(publicUrl)).ReadJsonAsync()).GetProperty("terms")[0];
+        Assert.Equal(["name", "slug", "termId", "type"], term.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal("Technology", term.GetProperty("type").GetString());
+
+        var second = await ReadDraftAsync(await PostVersionAsync(team, first, other.Id).EnsureStatusAsync(HttpStatusCode.Created));
+        Assert.Equal(["A tecnologia", "B tag"], await TermNamesAsync(anonymous, publicUrl));
+        var secondSubmission = await SubmitAsync(team, second);
+        Assert.Equal(["A tecnologia", "B tag"], await TermNamesAsync(anonymous, publicUrl));
+        await DecideAsync(team.Reviewer, secondSubmission, "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Equal(["C nova"], await TermNamesAsync(anonymous, publicUrl));
+        Assert.Equal(["A tecnologia", "B tag"], await TermNamesAsync(team.Author.Client, first.Url));
+
+        await RenameTermAsync(team.Admin, other, "C renomeada", isActive: false);
+        Assert.Equal(["C renomeada"], await TermNamesAsync(anonymous, publicUrl));
+        Assert.Equal(["C renomeada"], await TermNamesAsync(team.Author.Client, second.Url));
+        Assert.Equal(
+            ["C renomeada"],
+            await TermNamesAsync(team.Reviewer.Client, $"/api/v1/moderation/submissions/{secondSubmission}"));
+    }
+
+    [Fact]
+    public async Task Terms_do_not_change_after_submission_and_survive_an_appeal()
+    {
+        var team = await CreateTeamAsync();
+        var other = await factory.CreateUserAsync((Roles.Reviewer, Module));
+        var term = await CreateTermAsync(team.Admin);
+        var draft = await CreateDraftWithAsync(team, term.Id);
+        var submission = await SubmitAsync(team, draft);
+        var submitted = await ReadDraftAsync(await team.Author.Client.GetAsync(draft.Url));
+
+        await PutTermsAsync(team.Author.Client, submitted).EnsureStatusAsync(HttpStatusCode.Conflict);
+
+        await DecideAsync(team.Reviewer, submission, "reject", new { justification = "Fora do escopo." })
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        var appeal = await (await DecideAsync(team.Author, submission, "appeals", new { justification = "Está no escopo." })
+            .EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync();
+        await other.Client.PostAsJsonAsync(
+                $"/api/v1/moderation/appeals/{appeal.GetProperty("appealId").GetString()}/decision",
+                new { decision = "Accepted", reason = "Procede." })
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Equal([term.Name], await TermNamesAsync(other.Client, $"/api/v1/moderation/submissions/{submission}"));
+    }
+
+    [Fact]
+    public async Task Terms_refuse_missing_repeated_unknown_and_excessive_values()
+    {
+        var team = await CreateTeamAsync();
+        var ids = new List<string>();
+        for (var i = 0; i < 21; i++)
+        {
+            ids.Add((await CreateTermAsync(team.Admin)).Id);
+        }
+
+        var published = (await PublishAsync(team)).Draft;
+        var draft = await CreateDraftWithAsync(team, ids[0]);
+        var absent = JsonSerializer.SerializeToNode(ContentWith())!;
+        absent.AsObject().Remove("termIds");
+        var invalid = new List<JsonNode> { absent };
+        foreach (var value in new JsonNode?[]
+                 {
+                     null, ids[0], new JsonArray((JsonNode?)null), new JsonArray(""), new JsonArray("x"),
+                     new JsonArray(ids[0], ids[0]), new JsonArray(ids[0], ids[0].ToUpperInvariant()),
+                     new JsonArray(ids[0], Guid.NewGuid().ToString()), new JsonArray(Guid.Empty.ToString()),
+                     JsonSerializer.SerializeToNode(ids)
+                 })
+        {
+            var content = JsonSerializer.SerializeToNode(ContentWith())!;
+            content["termIds"] = value;
+            invalid.Add(content);
+        }
+
+        foreach (var content in invalid)
+        {
+            await CreateAsync(team, content).EnsureStatusAsync(HttpStatusCode.BadRequest);
+            await team.Author.Client.PostAsJsonAsync($"/api/v1/resources/{published.ResourceId}/versions", content)
+                .EnsureStatusAsync(HttpStatusCode.BadRequest);
+            await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, content, draft.ETag)
+                .EnsureStatusAsync(HttpStatusCode.BadRequest);
+        }
+
+        // A recusa desfaz tudo: o ETag antigo ainda vale, os termos continuam e nenhuma versão ficou aberta.
+        Assert.Equal([ids[0]], await TermIdsAsync(team.Author.Client, draft.Url));
+        await PutTermsAsync(team.Author.Client, draft, [.. ids.Take(20)]).EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Equal(ids.Take(20).Order(), (await TermIdsAsync(team.Author.Client, draft.Url)).Order());
+        await PostVersionAsync(team, published).EnsureStatusAsync(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Archived_term_is_accepted_only_where_the_resource_already_uses_it()
+    {
+        var team = await CreateTeamAsync();
+        var term = await CreateTermAsync(team.Admin);
+        var used = await CreateDraftWithAsync(team, term.Id);
+        var unused = await CreateDraftWithAsync(team);
+        await RenameTermAsync(team.Admin, term, term.Name, isActive: false);
+
+        await CreateAsync(team, JsonSerializer.SerializeToNode(ContentWith(term.Id))!).EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await PutTermsAsync(team.Author.Client, unused, term.Id).EnsureStatusAsync(HttpStatusCode.BadRequest);
+
+        used = await ReadDraftAsync(await PutTermsAsync(team.Author.Client, used, term.Id).EnsureStatusAsync(HttpStatusCode.OK));
+        await DecideAsync(team.Reviewer, await SubmitAsync(team, used), "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        var second = await ReadDraftAsync(await PostVersionAsync(team, used, term.Id).EnsureStatusAsync(HttpStatusCode.Created));
+        second = await ReadDraftAsync(await PutTermsAsync(team.Author.Client, second).EnsureStatusAsync(HttpStatusCode.OK));
+        Assert.Empty(await TermIdsAsync(team.Author.Client, second.Url));
+
+        // Só a versão 1 ainda usa o termo.
+        await PutTermsAsync(team.Author.Client, second, term.Id).EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Equal([term.Id], await TermIdsAsync(team.Author.Client, second.Url));
+    }
+
+    [Fact]
+    public async Task Editing_only_the_terms_changes_the_etag()
+    {
+        var team = await CreateTeamAsync();
+        var term = await CreateTermAsync(team.Admin);
+        var draft = await CreateDraftWithAsync(team);
+
+        var updated = await ReadDraftAsync(await PutTermsAsync(team.Author.Client, draft, term.Id).EnsureStatusAsync(HttpStatusCode.OK));
+
+        Assert.NotEqual(draft.ETag, updated.ETag);
+        await PutTermsAsync(team.Author.Client, draft).EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        Assert.Equal([term.Id], await TermIdsAsync(team.Author.Client, draft.Url));
+    }
+
+    [Theory]
+    [Trait("Category", "Concurrency")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Simultaneous_edits_of_the_terms_do_not_overwrite_the_first(bool sameTerm)
+    {
+        var team = await CreateTeamAsync();
+        var term = await CreateTermAsync(team.Admin);
+        var late = sameTerm ? term : await CreateTermAsync(team.Admin);
+        var draft = await CreateDraftWithAsync(team);
+
+        await using var paused = StartedBeforeSave(() =>
+            PutTermsAsync(team.Author.Client, draft, term.Id).EnsureStatusAsync(HttpStatusCode.OK));
+        await PutTermsAsync(ClientOf(paused, team.Author), draft, late.Id).EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+
+        Assert.Equal([term.Id], await TermIdsAsync(team.Author.Client, draft.Url));
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Term_archived_before_the_draft_checks_it_is_refused()
+    {
+        var team = await CreateTeamAsync();
+        var term = await CreateTermAsync(team.Admin);
+        var draft = await CreateDraftWithAsync(team);
+
+        await using var paused = StartedBeforeSave(() => RenameTermAsync(team.Admin, term, term.Name, isActive: false));
+        await PutTermsAsync(ClientOf(paused, team.Author), draft, term.Id).EnsureStatusAsync(HttpStatusCode.BadRequest);
+
+        Assert.Empty(await TermIdsAsync(team.Author.Client, draft.Url));
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task Archiving_a_term_waits_for_the_draft_that_already_checked_it()
+    {
+        var team = await CreateTeamAsync();
+        var term = await CreateTermAsync(team.Admin);
+        var draft = await CreateDraftWithAsync(team);
+
+        Task<TermState>? archiving = null;
+        var waited = false;
+        await using var paused = StartedBeforeSave(
+            async () =>
+            {
+                archiving = RenameTermAsync(team.Admin, term, term.Name, isActive: false);
+                await Task.WhenAny(archiving, Task.Delay(TimeSpan.FromMilliseconds(700)));
+                waited = !archiving.IsCompleted;
+            },
+            save: 2);
+        await PutTermsAsync(ClientOf(paused, team.Author), draft, term.Id).EnsureStatusAsync(HttpStatusCode.OK);
+
+        Assert.True(waited);
+        Assert.False((await archiving!).IsActive);
+        Assert.Equal([term.Id], await TermIdsAsync(team.Author.Client, draft.Url));
     }
 
     [Fact]

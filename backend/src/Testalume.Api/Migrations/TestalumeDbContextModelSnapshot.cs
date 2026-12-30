@@ -801,6 +801,24 @@ namespace Testalume.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("VersionTerms", b =>
+                {
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TermId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ResourceId", "VersionNumber", "TermId");
+
+                    b.HasIndex("TermId");
+
+                    b.ToTable("VersionTerms");
+                });
+
             modelBuilder.Entity("Testalume.Modules.TestCases.Domain.TestCaseDetails", b =>
                 {
                     b.HasBaseType("Testalume.Modules.Catalog.Domain.VersionDetails");
@@ -1056,6 +1074,21 @@ namespace Testalume.Migrations
                         .IsRequired();
 
                     b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("VersionTerms", b =>
+                {
+                    b.HasOne("Testalume.Modules.Catalog.Domain.TaxonomyTerm", null)
+                        .WithMany()
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Testalume.Modules.Catalog.Domain.ResourceVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId", "VersionNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Testalume.Modules.Catalog.Domain.ResourceVersion", b =>

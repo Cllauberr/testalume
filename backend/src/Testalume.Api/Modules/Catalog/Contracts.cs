@@ -60,6 +60,9 @@ public sealed record VersionContentDto : IValidatableObject
     [MaxLength(20)]
     public IReadOnlyList<SourceDto> Sources { get; init; } = [];
 
+    [Required, MaxLength(20)]
+    public required IReadOnlyList<Guid> TermIds { get; init; }
+
     public required ContentOrigin Origin { get; init; }
 
     public required bool AiAssisted { get; init; }
@@ -69,6 +72,11 @@ public sealed record VersionContentDto : IValidatableObject
         if (Sources is null || Sources.Any(source => source is null))
         {
             yield return new ValidationResult("Sources must not contain null.", ["sources"]);
+        }
+
+        if (TermIds is not null && TermIds.Distinct().Count() != TermIds.Count)
+        {
+            yield return new ValidationResult("Terms must not repeat.", ["termIds"]);
         }
     }
 }
@@ -159,7 +167,8 @@ public sealed record ResourceResponse(
     CategoryResponse Category,
     PublicVersionResponse Version,
     VersionDetailsDto Details,
-    IReadOnlyList<SourceDto> Sources)
+    IReadOnlyList<SourceDto> Sources,
+    IReadOnlyList<TermResponse> Terms)
     : ResourceListItemResponse(ResourceId, ModuleKey, Category, Version);
 
 /// <summary>Retorno editorial sem identificar o revisor.</summary>
@@ -170,6 +179,7 @@ public sealed record VersionResponse(
     int VersionNumber,
     VersionStatus VersionStatus,
     VersionContentDto Content,
+    IReadOnlyList<TermResponse> Terms,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<ReviewFeedbackResponse> ReviewFeedback);
 
@@ -200,6 +210,7 @@ public sealed record ModerationSubmissionResponse(
     VersionStatus VersionStatus,
     DateTimeOffset SubmittedAt,
     VersionContentDto Content,
+    IReadOnlyList<TermResponse> Terms,
     bool CanDecide);
 
 /// <summary>Comentário acionável.</summary>

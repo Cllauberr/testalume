@@ -64,6 +64,7 @@ public sealed class ResourceVersion
     public string? ChangeSummary { get; set; }
     public VersionDetails? Details { get; set; }
     public List<VersionSource> Sources { get; set; } = [];
+    public List<TaxonomyTerm> Terms { get; set; } = [];
     public required DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset UpdatedAt { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
