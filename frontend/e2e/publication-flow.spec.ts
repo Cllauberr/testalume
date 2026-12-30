@@ -133,6 +133,40 @@ async function archive(request: APIRequestContext, token: string, term: { termId
   await call(request, "PUT", `/terms/${term.termId}`, token, { name: term.name, slug: term.slug, isActive: false }, term.etag);
 }
 
+/** Conteúdo de um caso de teste mínimo, com o que cada teste quiser mudar. */
+function caseContent(title: string, changes: { summary?: string; objective?: string; action?: string; termIds?: string[] } = {}) {
+  return {
+    title,
+    summary: changes.summary ?? null,
+    language: "pt-BR",
+    changeSummary: null,
+    origin: "Original",
+    aiAssisted: false,
+    details: {
+      kind: "test-case",
+      objective: changes.objective ?? null,
+      testType: null,
+      risk: null,
+      priority: "P2",
+      preconditions: [],
+      steps: [{ order: 1, action: changes.action ?? "Agir", expectedResult: "Resultado" }],
+    },
+    sources: [],
+    termIds: changes.termIds ?? [],
+  };
+}
+
+/** Envia e aprova uma versão pela API. */
+async function publishVersion(request: APIRequestContext, author: string, reviewer: string, version: Awaited<ReturnType<typeof call>>) {
+  const { resourceId, versionNumber } = version.body;
+  const submission = await call(request, "POST", `/resources/${resourceId}/versions/${versionNumber}/submissions`, author, undefined, version.etag);
+  await call(request, "POST", `/moderation/submissions/${submission.body.submissionId}/approve`, reviewer, {});
+}
+
+async function expectNoSideScroll(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), page.url()).toBe(0);
+}
+
 const termsTitle = "Tags, tecnologias e fornecedores";
 
 test("um caso de teste vai do rascunho à leitura pública", async ({ page, request }) => {
@@ -368,17 +402,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
   const { resourceId } = (await call(request, "POST", "/resources", token, {
     moduleKey: "test-case-library",
     categoryId,
-    initialVersion: {
-      title: `Escolha de termos ${run}`,
-      summary: null,
-      language: "pt-BR",
-      changeSummary: null,
-      origin: "Original",
-      aiAssisted: false,
-      details: { kind: "test-case", objective: null, testType: null, risk: null, priority: "P2", preconditions: [], steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
-      sources: [],
-      termIds: [technology.termId],
-    },
+    initialVersion: caseContent(`Escolha de termos ${run}`, { termIds: [technology.termId] }),
   })).body;
 
   await page.goto(`/author/${resourceId}/1`);
@@ -559,28 +583,16 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
     parentCategoryId: null,
     isPublishable: true,
   })).body;
-  const publish = async (title: string, termIds: string[]) => {
-    const { body, etag } = await call(request, "POST", "/resources", token, {
-      moduleKey: "test-case-library",
-      categoryId,
-      initialVersion: {
-        title: `${title} ${run}`,
-        summary: null,
-        language: "pt-BR",
-        changeSummary: null,
-        origin: "Original",
-        aiAssisted: false,
-        details: { kind: "test-case", objective: null, testType: null, risk: null, priority: "P2", preconditions: [], steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
-        sources: [],
-        termIds,
-      },
-    });
-    const submission = await call(request, "POST", `/resources/${body.resourceId}/versions/1/submissions`, token, undefined, etag);
-    await call(request, "POST", `/moderation/submissions/${submission.body.submissionId}/approve`, reviewToken, {});
+  const publish = async (title: string, termIds: string[], changes = {}) => {
+    const initialVersion = caseContent(`${title} ${run}`, { termIds, ...changes });
+    const version = await call(request, "POST", "/resources", token, { moduleKey: "test-case-library", categoryId, initialVersion });
+    await publishVersion(request, token, reviewToken, version);
   };
   await publish("Especial", [common.termId, rare.termId]);
   await publish("Só a rara", [rare.termId]);
   await createMany(20, (i) => publish(`Comum ${i}`, [common.termId]));
+  const word = "x".repeat(300);
+  await publish(`Palavra longa ${word.slice(0, 150)}`, [], { summary: word, objective: word, action: word });
 
   const results = page.getByRole("main").getByRole("heading", { level: 2 }).getByRole("link");
   const filters = page.getByRole("region", { name: "Filtros ativos" });
@@ -689,6 +701,18 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
     await tab.getByRole("button", { name: "Buscar" }).click();
     await expect(links).toHaveText([`Especial ${run}`]);
     await context.close();
+  });
+
+  await test.step("palavra muito longa não cria rolagem lateral no celular", async () => {
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(`/?q=palavra+longa+${run}`);
+    await expect(results).toHaveCount(1);
+    await expectNoSideScroll(page);
+    await results.click();
+    await expect(page.getByRole("region", { name: "Objetivo" })).toContainText(word);
+    await expectNoSideScroll(page);
+    await page.setViewportSize(size);
   });
 
   await test.step("termo arquivado continua no filtro, sem nome, até ser removido", async () => {

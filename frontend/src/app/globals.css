@@ -2,7 +2,7 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900;
+    @apply bg-slate-50 wrap-anywhere text-slate-900;
   }
   h1 {
     @apply text-2xl font-semibold;
