@@ -1,6 +1,6 @@
 # Autorização
 
-Papéis e permissões vigentes, conferidos em `backend/src/Testalume.Api/Modules/Authorization` e nos serviços em 29/12/2026. As regras pretendidas estão no [ADR-009](decisoes/ADR-009-autorizacao.md); onde o código difere, veja [Divergências](#divergências).
+Papéis e permissões vigentes, conferidos em `backend/src/Testalume.Api/Modules/Authorization` e nos serviços em 30/12/2026. As regras pretendidas estão no [ADR-009](decisoes/ADR-009-autorizacao.md); onde o código difere, veja [Divergências](#divergências).
 
 ## Como a API decide
 
@@ -37,6 +37,7 @@ Os papéis administrativos são `EditorialAdmin` e `PlatformAdmin`. Nenhum papel
 | `review.approve` | | Sim | Individual | |
 | `review.reject` | | Sim | Individual | |
 | `appeal.decide` | | Sim | Individual | |
+| `report.resolve` | | Sim | Sim | |
 | `taxonomy.manage` | | | Sim | |
 | `resource.archive` | | | Sim | |
 | `resource.emergency-block` | | | | Sim |
@@ -54,6 +55,8 @@ Os papéis administrativos são `EditorialAdmin` e `PlatformAdmin`. Nenhum papel
 | Decidir revisão | Ver a fila do módulo, estado `InReview`, não ser autor, não ter enviado e não ter rejeitado antes a mesma submissão. Aprovar exige recurso `Active` e nenhuma versão publicada mais nova |
 | Abrir apelação | Não exige permissão: basta ser autor da versão, ou quem a enviou no caso de rejeição, em até 30 dias |
 | Decidir apelação | Não ser quem decidiu, quem apelou nem autor. Aceitar exige que não haja versão publicada mais nova |
+| Avisar conteúdo incorreto | Não exige permissão: qualquer conta autenticada, em recurso público. Um aviso aberto por conta e recurso, e até 10 avisos por conta em 24 horas, encerrados ou não, mesmo com pedidos simultâneos |
+| Ver e encerrar avisos | `report.resolve` no módulo do recurso; fora dele, o aviso responde `404`. Encerrar exige não ser autor de nenhuma versão do recurso nem quem avisou, e não altera o conteúdo. Nenhuma resposta identifica quem avisou |
 | Arquivar e restaurar | Justificativa |
 | Bloquear | Justificativa e referência do incidente. Desbloquear exige só a referência e volta à disponibilidade anterior |
 | Ver categorias ocultas | `taxonomy.manage` |
@@ -92,4 +95,4 @@ Regra e código discordam nos pontos abaixo. Nenhum lado foi escolhido aqui; a d
 | Permissão para ler submissão | O contrato cita `resource.read.draft` para revisores | O serviço exige `review.queue.read`. Hoje dá no mesmo, porque os papéis têm as duas |
 | Arquivamento contestado durante bloqueio | Restaura só se não houver bloqueio | Aceitar a apelação deixa a volta a `Active` marcada para quando o bloqueio acabar |
 
-Previstos e ainda inexistentes: escopo por recurso, atribuição de revisor, inspeção de rascunho em incidente, convite de coautor, consulta à auditoria pela API e permissões de `Member` (favoritos, coleções e avisos).
+Previstos e ainda inexistentes: escopo por recurso, atribuição de revisor, inspeção de rascunho em incidente, convite de coautor, consulta à auditoria pela API e permissões de `Member` (favoritos e coleções).

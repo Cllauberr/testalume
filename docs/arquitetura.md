@@ -35,7 +35,7 @@ flowchart LR
 | `backend/src/Testalume.Api/` | Projeto da API; contém `Modules`, `Infrastructure` e `Migrations` |
 | `Modules/Identity` | Cadastro, confirmação de e-mail, senha, sessão e TOTP |
 | `Modules/Authorization` | Papéis, permissões, concessões e comandos administrativos |
-| `Modules/Catalog` | Núcleo comum a todo módulo de conteúdo: categorias, termos, versões, revisão, apelação, disponibilidade e leitura pública |
+| `Modules/Catalog` | Núcleo comum a todo módulo de conteúdo: categorias, termos, versões, revisão, apelação, avisos, disponibilidade e leitura pública |
 | `Modules/TestCases` | TestCase Library: só os detalhes do caso de teste |
 | `Infrastructure/Api` | Erros, paginação, JSON estrito e limite de corpo |
 | `Infrastructure/Persistence`, `Migrations/` | `TestalumeDbContext`, mapeamentos e migrations |
@@ -84,8 +84,9 @@ A branch inteira é comparada com a `main`; na `main`, só o que o push trouxe. 
 - `TaxonomyTerm`: tag, tecnologia ou fornecedor, comum a todos os módulos, com slug único por tipo. Não se apaga, só se arquiva. Liga-se à versão pela tabela `VersionTerms`; renomear vale na hora em toda versão.
 - `VersionContributor`: autores da versão, usados para detectar conflito de interesse.
 - `Submission`, `ReviewEvent`, `Appeal` e `AvailabilityEvent`: envio, decisões, apelações e mudanças de disponibilidade.
+- `ResourceReport`: aviso de conteúdo incorreto, ligado à versão publicada quando ele foi feito.
 
-O banco reforça as regras mais sensíveis: uma versão aberta por recurso, categoria do mesmo módulo, uma apelação por decisão. Triggers impedem alterar ou apagar `ReviewEvents`, `AvailabilityEvents` e `AdministrativeAuditEvents`.
+O banco reforça as regras mais sensíveis: uma versão aberta por recurso, categoria do mesmo módulo, uma apelação por decisão, um aviso aberto por conta e recurso. Triggers impedem alterar ou apagar `ReviewEvents`, `AvailabilityEvents` e `AdministrativeAuditEvents`.
 
 Editar os detalhes ou os termos troca também a `Revision` da versão, que gera o `ETag`. Relações não existem ainda.
 
