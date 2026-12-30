@@ -47,11 +47,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         </div>
         {activeTerms.length > 0 && (
           <details>
-            <summary className="cursor-pointer">Filtrar por tags e tecnologias</summary>
+            <summary className="cursor-pointer">Filtrar por tags, tecnologias e fornecedores</summary>
             <TermPicker
               active={activeTerms}
               used={known}
-              hint={`Escolha até ${MAX_FILTER_TERMS} termos, somando tags e tecnologias, e use Buscar. O caso precisa ter todos.`}
+              hint={`Escolha até ${MAX_FILTER_TERMS} termos, somando tags, tecnologias e fornecedores, e use Buscar. O caso precisa ter todos.`}
             />
           </details>
         )}

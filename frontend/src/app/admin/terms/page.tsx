@@ -3,7 +3,7 @@ import { saveTerm } from "@/lib/actions";
 import { loadAll, type Schemas } from "@/lib/api";
 import { TERM_TYPES } from "@/lib/term-types";
 
-export const metadata = { title: "Tags e tecnologias" };
+export const metadata = { title: "Tags, tecnologias e fornecedores" };
 
 type Term = Schemas["TermAdminResponse"];
 
@@ -12,7 +12,7 @@ export default async function TermsPage() {
 
   return (
     <>
-      <h1>Tags e tecnologias</h1>
+      <h1>Tags, tecnologias e fornecedores</h1>
       <p>
         Renomear um termo vale na hora em todo conteúdo que o usa, inclusive o já publicado. Um termo arquivado não
         pode ser escolhido em novos conteúdos, mas o slug dele continua ocupado.

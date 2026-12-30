@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             {hasRole(me, "Contributor") && <Link href="/author">Minhas contribuições</Link>}
             {hasRole(me, "Reviewer", "EditorialAdmin") && <Link href="/review">Revisão</Link>}
             {hasRole(me, "EditorialAdmin") && <Link href="/admin/categories">Categorias</Link>}
-            {hasRole(me, "EditorialAdmin") && <Link href="/admin/terms">Tags e tecnologias</Link>}
+            {hasRole(me, "EditorialAdmin") && <Link href="/admin/terms">Tags, tecnologias e fornecedores</Link>}
             <span className="flex-1" />
             {me ? (
               <>

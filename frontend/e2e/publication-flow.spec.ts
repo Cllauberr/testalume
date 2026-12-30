@@ -133,11 +133,13 @@ async function archive(request: APIRequestContext, token: string, term: { termId
   await call(request, "PUT", `/terms/${term.termId}`, token, { name: term.name, slug: term.slug, isActive: false }, term.etag);
 }
 
+const termsTitle = "Tags, tecnologias e fornecedores";
+
 test("um caso de teste vai do rascunho à leitura pública", async ({ page, request }) => {
   const [admin, author, reviewer] = ["admin", "author", "reviewer"].map((name) => `${name}-${run}@example.test`);
   const category = `Autenticação ${run}`;
   const title = `Bloqueio após tentativas ${run}`;
-  const [tag, technology] = [`Tag ${run}`, `Technology ${run}`];
+  const [tag, technology, vendor] = [`Tag ${run}`, `Technology ${run}`, `Vendor ${run}`];
   let taxonomyToken = "";
   const terms: { termId: string; name: string; slug: string; etag: string }[] = [];
 
@@ -146,7 +148,7 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
   grant(author, "Contributor");
   grant(reviewer, "Reviewer");
 
-  await test.step("administrador ativa o segundo fator e cria a categoria", async () => {
+  await test.step("administrador ativa o segundo fator e cria a categoria e o fornecedor", async () => {
     await signIn(page, admin);
     const [recoveryCode, apiCode] = await enableMfa(page);
     taxonomyToken = await adminToken(request, admin, apiCode);
@@ -179,6 +181,16 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
       await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
       await expect(saved.getByRole("status")).toContainText("Categoria salva");
     }
+
+    await page.goto("/admin/terms");
+    const termForm = page.locator("section", { has: page.getByRole("heading", { name: "Novo termo" }) });
+    await termForm.getByLabel("Tipo").selectOption({ label: "Fornecedor" });
+    await termForm.getByLabel("Nome").fill(vendor);
+    await termForm.getByLabel("Slug").fill(`termo-${run}`);
+    await termForm.getByRole("button", { name: "Criar termo" }).click();
+    await expect(page.getByRole("region", { name: "Fornecedores" }).getByRole("heading", { name: vendor })).toBeVisible();
+    const vendors = (await call(request, "GET", "/terms?type=Vendor&includeArchived=true&pageSize=100", taxonomyToken)).body.items;
+    terms.push(vendors.find((term: { name: string }) => term.name === vendor));
   });
 
   let versionPage = "";
@@ -193,10 +205,12 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByLabel("Resultado esperado 1").fill("O acesso fica bloqueado por cinco minutos");
     await page.getByRole("group", { name: "Tags" }).getByLabel(tag).check();
     await page.getByRole("group", { name: "Tecnologias" }).getByLabel(technology).check();
+    await page.getByRole("group", { name: "Fornecedores" }).getByLabel(vendor).check();
     await page.getByRole("button", { name: "Criar rascunho" }).click();
     await expect(page.getByTestId("status")).toHaveText("Draft");
     await expect(page.getByLabel(tag)).toBeChecked();
     await expect(page.getByLabel(technology)).toBeChecked();
+    await expect(page.getByLabel(vendor)).toBeChecked();
 
     versionPage = page.url();
 
@@ -235,19 +249,21 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await page.getByRole("link", { name: title }).click();
     await expect(page.getByRole("region", { name: "Tags" }).getByRole("listitem")).toHaveText([tag]);
     await expect(page.getByRole("region", { name: "Tecnologias" }).getByRole("listitem")).toHaveText([technology]);
-    for (const name of [tag, technology]) await expect(page.getByRole("link", { name })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Fornecedores" }).getByRole("listitem")).toHaveText([vendor]);
+    for (const name of [tag, technology, vendor]) await expect(page.getByRole("link", { name })).toHaveCount(0);
     await page.getByRole("button", { name: "Aprovar e publicar" }).click();
     await expect(page.getByRole("status")).toContainText("Decisão registrada");
   });
 
   await test.step("autor abre nova versão com a fonte e a remove; os termos ficam, mesmo o arquivado", async () => {
-    await archive(request, taxonomyToken, terms[1]);
+    await archive(request, taxonomyToken, terms[2]);
     await signIn(page, author);
     await page.goto(versionPage);
     await page.getByRole("button", { name: "Criar nova versão" }).click();
     await expect(page.getByLabel("URL da fonte 1")).toHaveValue("https://example.test/fonte");
     await expect(page.getByLabel(tag)).toBeChecked();
-    await expect(page.getByLabel(`${technology} (arquivado)`)).toBeChecked();
+    await expect(page.getByLabel(technology)).toBeChecked();
+    await expect(page.getByLabel(`${vendor} (arquivado)`)).toBeChecked();
     await page.getByRole("button", { name: "Remover fonte 1" }).click();
     await page.getByRole("button", { name: "Salvar rascunho" }).click();
     await expect(page.getByRole("status")).toContainText("Rascunho salvo");
@@ -275,10 +291,13 @@ test("um caso de teste vai do rascunho à leitura pública", async ({ page, requ
     await expect(page.getByText("O acesso fica bloqueado por cinco minutos")).toBeVisible();
     await expect(page.getByRole("region", { name: "Tags" }).getByRole("listitem")).toHaveText([tag]);
     await expect(page.getByRole("region", { name: "Tecnologias" }).getByRole("listitem")).toHaveText([technology]);
-    for (const [index, name] of [tag, technology].entries()) {
+    await expect(page.getByRole("region", { name: "Fornecedores" }).getByRole("listitem")).toHaveText([vendor]);
+    for (const [index, name] of [tag, technology, vendor].entries()) {
       await expect(page.getByRole("link", { name })).toHaveAttribute("href", `/?termId=${terms[index].termId}`);
     }
     await expect(page.getByRole("heading", { name: "Arquivar" })).toHaveCount(0);
+    await page.getByRole("link", { name: vendor }).click();
+    await expect(page.getByRole("link", { name: title })).toBeVisible();
   });
 });
 
@@ -339,7 +358,7 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
     await expect(tags.getByRole("checkbox")).toHaveCount(21);
     for (const option of (await tags.getByRole("checkbox").all()).slice(0, 19)) await option.check();
     await save.click();
-    await expect(alert).toHaveText("Escolha no máximo 20 termos, somando tags e tecnologias. Você marcou 21.");
+    await expect(alert).toHaveText("Escolha no máximo 20 termos, somando tags, tecnologias e fornecedores. Você marcou 21.");
     await expect(tags.getByRole("checkbox", { checked: true })).toHaveCount(20);
     await expect(page.getByLabel(technology.name)).toBeChecked();
 
@@ -478,7 +497,7 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
   const create = async (type: string, name: string) =>
     (await call(request, "POST", "/terms", token, { type, name: `${name} ${run}`, slug: `${name.toLowerCase()}-${run}` })).body;
   const common = await create("Tag", "Abrangente");
-  const rare = await create("Technology", "Rara");
+  const rare = await create("Vendor", "Rara");
   const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
     name: `Filtro ${run}`,
     slug: `filtro-${run}`,
@@ -508,7 +527,7 @@ test("filtrar o catálogo por termos, com busca, páginas e endereço inválido"
   const results = page.getByRole("main").getByRole("heading", { level: 2 }).getByRole("link");
   const filters = page.getByRole("region", { name: "Filtros ativos" });
   const search = page.getByRole("button", { name: "Buscar" });
-  const openFilters = (tab: Page) => tab.getByText("Filtrar por tags e tecnologias").click();
+  const openFilters = (tab: Page) => tab.getByText("Filtrar por tags, tecnologias e fornecedores").click();
   // Exato, para não achar também o link que remove o filtro.
   const term = (tab: Page, name: string) => tab.getByLabel(name, { exact: true });
   const query = () => new URL(page.url()).searchParams;
@@ -659,7 +678,8 @@ test("administrador cria, renomeia, arquiva e reativa termos", async ({ page, re
     return names;
   };
 
-  await page.getByRole("link", { name: "Tags e tecnologias" }).click();
+  await page.getByRole("link", { name: termsTitle }).click();
+  await expect(page.getByRole("heading", { name: termsTitle })).toBeVisible();
   await expect(page.getByText("Renomear um termo vale na hora em todo conteúdo que o usa")).toBeVisible();
   const form = page.locator("section", { has: page.getByRole("heading", { name: "Novo termo" }) });
 
@@ -670,7 +690,7 @@ test("administrador cria, renomeia, arquiva e reativa termos", async ({ page, re
     await expect(form.getByRole("alert")).toContainText("Informe o nome e o slug");
 
     await form.getByLabel("Nome").fill(`Zona ${run}`);
-    for (const [type, region] of [["Tag", "Tags"], ["Tecnologia", "Tecnologias"]]) {
+    for (const [type, region] of [["Tag", "Tags"], ["Tecnologia", "Tecnologias"], ["Fornecedor", "Fornecedores"]]) {
       await form.getByLabel("Tipo").selectOption({ label: type });
       await form.getByRole("button", { name: "Criar termo" }).click();
       await expect(row(page, region)).toBeVisible();
@@ -728,8 +748,8 @@ test("a página de termos exige permissão", async ({ page }) => {
   grant(email, "Contributor");
   await signIn(page, email);
   await expect(page.getByRole("link", { name: "Minhas contribuições" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Tags e tecnologias" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: termsTitle })).toHaveCount(0);
   await page.goto("/admin/terms");
   await expect(page.getByRole("alert").filter({ hasText: "Você não tem acesso" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Tags e tecnologias" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: termsTitle })).toHaveCount(0);
 });

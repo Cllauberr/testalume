@@ -74,7 +74,7 @@ export function ContentFields({
       <TermPicker
         active={activeTerms}
         used={usedTerms}
-        hint={`Escolha até ${MAX_TERMS} termos, somando tags e tecnologias.`}
+        hint={`Escolha até ${MAX_TERMS} termos, somando tags, tecnologias e fornecedores.`}
         sendNames
       />
 

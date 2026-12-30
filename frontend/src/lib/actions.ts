@@ -167,7 +167,7 @@ function content(data: FormData) {
 function tooManyTerms(data: FormData): FormState | null {
   const count = data.getAll("termId").length;
   return count > MAX_TERMS
-    ? { error: `Escolha no máximo ${MAX_TERMS} termos, somando tags e tecnologias. Você marcou ${count}.` }
+    ? { error: `Escolha no máximo ${MAX_TERMS} termos, somando tags, tecnologias e fornecedores. Você marcou ${count}.` }
     : null;
 }
 

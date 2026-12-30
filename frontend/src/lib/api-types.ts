@@ -390,7 +390,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar tags e tecnologias ativas */
+        /** Listar tags, tecnologias e fornecedores ativos */
         get: operations["listTerms"];
         put?: never;
         /** Criar termo ativo */
@@ -696,7 +696,7 @@ export interface components {
             /** @description Obrigatório para que esquecê-lo não apague as fontes; sem fontes, envie `[]`. */
             sources: components["schemas"]["Source"][];
             /**
-             * @description Tags e tecnologias, sem ordem. Obrigatório para que esquecê-lo não apague os termos; sem termos, envie `[]`.
+             * @description Tags, tecnologias e fornecedores, sem ordem. Obrigatório para que esquecê-lo não apague os termos; sem termos, envie `[]`.
              *     Termo inexistente responde 400. Termo arquivado só é aceito se alguma versão do mesmo recurso já o usa.
              */
             termIds: string[];
@@ -724,7 +724,7 @@ export interface components {
             etag: string;
         };
         /** @enum {string} */
-        TermType: "Tag" | "Technology";
+        TermType: "Tag" | "Technology" | "Vendor";
         TermSummary: {
             termId: string;
             type: components["schemas"]["TermType"];
@@ -1137,7 +1137,7 @@ export interface operations {
                 moduleKey?: components["schemas"]["ModuleKey"];
                 categoryId?: string;
                 /**
-                 * @description Tag ou tecnologia. Repita o parâmetro para exigir todos os termos (`termId=a&termId=b`); vale a versão publicada vigente.
+                 * @description Tag, tecnologia ou fornecedor. Repita o parâmetro para exigir todos os termos (`termId=a&termId=b`); vale a versão publicada vigente.
                  *     Termo arquivado continua filtrando; termo inexistente dá página vazia. ID repetido, vazio ou malformado responde 400.
                  */
                 termId?: string[];
