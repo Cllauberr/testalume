@@ -11,7 +11,7 @@ public static class ApiSetup
         services.AddControllers(options =>
             {
                 options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
-                options.ModelMetadataDetailsProviders.Add(new NoNullCharacterMetadataProvider());
+                options.ModelMetadataDetailsProviders.Add(new RefusedCharacterMetadataProvider());
                 options.ModelBinderProviders.Insert(0, new ExactOptionModelBinderProvider());
             })
             .AddJsonOptions(options =>
@@ -28,19 +28,22 @@ public static class ApiSetup
     }
 }
 
-/// <summary>Recusa o caractere nulo em todo texto recebido; o PostgreSQL não o armazena nem o compara.</summary>
-internal sealed class NoNullCharacterMetadataProvider : IValidationMetadataProvider
+/// <summary>
+/// Recusa em todo texto recebido o caractere nulo, que o PostgreSQL não armazena nem compara, e U+FFFE, que não é um
+/// caractere e faz <see cref="string.Normalize()"/> lançar exceção.
+/// </summary>
+internal sealed class RefusedCharacterMetadataProvider : IValidationMetadataProvider
 {
     public void CreateValidationMetadata(ValidationMetadataProviderContext context)
     {
         if (context.Key.ModelType == typeof(string))
         {
-            context.ValidationMetadata.ValidatorMetadata.Add(new NoNullCharacterAttribute());
+            context.ValidationMetadata.ValidatorMetadata.Add(new RefusedCharacterAttribute());
         }
     }
 
-    private sealed class NoNullCharacterAttribute() : ValidationAttribute("The field {0} must not contain the null character.")
+    private sealed class RefusedCharacterAttribute() : ValidationAttribute("The field {0} must not contain the characters U+0000 or U+FFFE.")
     {
-        public override bool IsValid(object? value) => value is not string text || !text.Contains('\0');
+        public override bool IsValid(object? value) => value is not string text || !text.AsSpan().ContainsAny('\0', '\uFFFE');
     }
 }

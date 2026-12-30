@@ -145,9 +145,10 @@ public sealed class MigrationTests
             SELECT to_jsonb(v)::text AS "Value" FROM "ResourceVersions" v
             UNION ALL SELECT to_jsonb(d)::text FROM "TestCaseDetails" d
             """;
-        // Todos os caracteres do plano básico. O espaço os separa porque a ordem entre acentos seguidos, fora dos que
-        // a busca ignora, varia com a versão do Unicode do banco e do sistema.
-        var characters = string.Join(' ', Enumerable.Range(1, 0xFFFF).Select(code => (char)code).Where(c => !char.IsSurrogate(c)));
+        // Todos os caracteres do plano básico que a API aceita. O espaço os separa porque a ordem entre
+        // acentos seguidos, fora dos que a busca ignora, varia com a versão do Unicode do banco e do sistema.
+        var characters = string.Join(' ', Enumerable.Range(1, 0xFFFF).Select(code => (char)code)
+            .Where(c => !char.IsSurrogate(c) && c != '\uFFFE'));
         await migrator.MigrateAsync(before);
         await context.Database.ExecuteSqlAsync($$"""
             INSERT INTO "TaxonomyCategories" ("Id", "ModuleKey", "Name", "Slug", "IsPublishable", "Revision")

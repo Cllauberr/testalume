@@ -97,9 +97,7 @@ public sealed class ContentMapper(IEnumerable<ContentModule> modules)
     /// <summary>Sem acentos e em minúsculas. A migration que preencheu os textos antigos repete esta regra em SQL.</summary>
     public static string NormalizeForSearch(string text)
     {
-        // U+FFFE não é um caractere, e Normalize lança exceção ao encontrá-lo.
-        var decomposed = text.Replace("\uFFFE", "").Normalize(NormalizationForm.FormD);
-        return string.Concat(decomposed.Where(c => c is < '\u0300' or > '\u036F')).ToLowerInvariant();
+        return string.Concat(text.Normalize(NormalizationForm.FormD).Where(c => c is < '\u0300' or > '\u036F')).ToLowerInvariant();
     }
 
     private ContentModule Module(string key) => modules.Single(m => m.Key == key);

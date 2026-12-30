@@ -1736,7 +1736,7 @@ public sealed class LibraryFlowTests(ApiFactory factory)
             await AssertFoundAsync(text);
         }
 
-        foreach (var text in new[] { "", " ", "\u0301", "\uFFFE", "temp", string.Join(' ', Enumerable.Repeat("e", 50)) })
+        foreach (var text in new[] { "", " ", "\u0301", "temp", string.Join(' ', Enumerable.Repeat("e", 50)) })
         {
             await AssertFoundAsync(text, found, decoy);
         }
@@ -1875,6 +1875,23 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         await anonymous.PostAsJsonAsync("/api/v1/identity/sessions", new { email = "a\0b@example.test", password = "x" })
             .EnsureStatusAsync(HttpStatusCode.BadRequest);
         await anonymous.PostAsJsonAsync("/api/v1/identity/registrations", new { email = "a\0b@example.test" })
+            .EnsureStatusAsync(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Noncharacter_that_breaks_the_normalization_is_refused()
+    {
+        var team = await CreateTeamAsync();
+        var content = FullContent();
+        content["title"] = "a\uFFFEb";
+
+        var problem = await (await CreateAsync(team, content).EnsureStatusAsync(HttpStatusCode.BadRequest)).ReadJsonAsync();
+
+        Assert.Equal("validation_error", problem.GetProperty("code").GetString());
+        Assert.Equal(["initialVersion.title"], problem.GetProperty("errors").EnumerateObject().Select(error => error.Name));
+        var anonymous = factory.CreateClient();
+        await anonymous.GetAsync("/api/v1/resources?q=a%EF%BF%BEb").EnsureStatusAsync(HttpStatusCode.BadRequest);
+        await anonymous.PostAsJsonAsync("/api/v1/identity/sessions", new { email = "a\uFFFEb@example.test", password = "x" })
             .EnsureStatusAsync(HttpStatusCode.BadRequest);
     }
 }

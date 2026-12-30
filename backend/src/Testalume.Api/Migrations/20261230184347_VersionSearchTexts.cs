@@ -45,14 +45,14 @@ namespace Testalume.Migrations
             migrationBuilder.Sql($"""
                 INSERT INTO "VersionSearchTexts" ("ResourceId", "VersionNumber", "Text")
                 SELECT v."ResourceId", v."Number", translate(regexp_replace(
-                    normalize(replace(array_to_string(
+                    normalize(array_to_string(
                         ARRAY[v."Title", v."Summary"]::text[] || d."Preconditions" || ARRAY(
                             SELECT field.value
                             FROM jsonb_array_elements(d."Steps") AS step (value)
                             CROSS JOIN LATERAL (VALUES (1, step.value ->> 'Action'), (2, step.value ->> 'ExpectedResult'))
                                 AS field (position, value)
                             ORDER BY (step.value ->> 'Order')::int, field.position),
-                        E'\n'), E'\uFFFE', ''), NFD),
+                        E'\n'), NFD),
                     '[\u0300-\u036F]', '', 'g'), '{from}', '{to}')
                 FROM "ResourceVersions" v
                 LEFT JOIN "TestCaseDetails" d ON d."ResourceId" = v."ResourceId" AND d."VersionNumber" = v."Number";
