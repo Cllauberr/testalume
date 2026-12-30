@@ -8,6 +8,7 @@ Entraram no código como ponto de partida, sem aprovação explícita:
 
 - sessão de 8 horas, token de acesso de 15 minutos, senha de 12 a 128 caracteres e bloqueio de 5 minutos após 5 erros;
 - prazo de 30 dias para apelar;
+- tipos de teste (funcional, desempenho, segurança, acessibilidade, usabilidade e compatibilidade) e riscos (baixo, médio e alto) do caso de teste;
 - prioridades P0 a P3 e os limites de tamanho do [contrato](../../contracts/testalume-api-v1.draft.yaml);
 - fila aberta a todo revisor do módulo e concessões só por comando no servidor.
 

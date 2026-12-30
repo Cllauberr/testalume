@@ -673,10 +673,25 @@ export interface components {
              * @enum {string}
              */
             kind: "test-case";
+            /** @description O que o caso comprova. Não pode ter só espaços; `null` significa não informado. */
+            objective: string | null;
+            /**
+             * @description `null` significa não informado. O nível do teste, como unidade ou ponta a ponta, fica em tag.
+             * @enum {string|null}
+             */
+            testType: "Functional" | "Performance" | "Security" | "Accessibility" | "Usability" | "Compatibility" | null;
+            /**
+             * @description Impacto se o cenário falhar; não se confunde com `priority`. `null` significa não informado.
+             * @enum {string|null}
+             */
+            risk: "Low" | "Medium" | "High" | null;
             /** @description Obrigatório para que esquecê-lo não apague as pré-condições; sem pré-condições, envie `[]`. */
             preconditions: string[];
             steps: components["schemas"]["TestCaseStep"][];
-            /** @enum {string} */
+            /**
+             * @description Ordem de execução.
+             * @enum {string}
+             */
             priority: "P0" | "P1" | "P2" | "P3";
         };
         /** @description Conteúdo próprio do módulo; `kind` indica o formato e deve corresponder ao módulo do recurso. */

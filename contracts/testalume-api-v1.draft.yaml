@@ -764,16 +764,29 @@ components:
     TestCaseDetails:
       type: object
       additionalProperties: false
-      required: [kind, preconditions, steps, priority]
+      required: [kind, objective, testType, risk, preconditions, steps, priority]
       properties:
         kind: { type: string, const: test-case }
+        objective:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 1000
+          description: O que o caso comprova. Não pode ter só espaços; `null` significa não informado.
+        testType:
+          type: [string, 'null']
+          enum: [Functional, Performance, Security, Accessibility, Usability, Compatibility, null]
+          description: "`null` significa não informado. O nível do teste, como unidade ou ponta a ponta, fica em tag."
+        risk:
+          type: [string, 'null']
+          enum: [Low, Medium, High, null]
+          description: Impacto se o cenário falhar; não se confunde com `priority`. `null` significa não informado.
         preconditions:
           type: array
           maxItems: 25
           description: "Obrigatório para que esquecê-lo não apague as pré-condições; sem pré-condições, envie `[]`."
           items: { type: string, minLength: 1, maxLength: 1000 }
         steps: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/TestCaseStep' } }
-        priority: { type: string, enum: [P0, P1, P2, P3] }
+        priority: { type: string, enum: [P0, P1, P2, P3], description: Ordem de execução. }
     VersionDetails:
       description: Conteúdo próprio do módulo; `kind` indica o formato e deve corresponder ao módulo do recurso.
       oneOf:
