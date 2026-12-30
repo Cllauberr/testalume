@@ -91,7 +91,7 @@ Encontradas na revisão de R-02. Entram logo após R-03, antes de mover pastas. 
 | R-16 | Contrato: campos opcionais que podem vir `null`, com teste que compare os esquemas | R-03 | O teste falha se API e contrato divergirem | F |
 | R-17 | Limite de uso por usuário e sessões da interface fora da memória | MVP | Decidir junto com a hospedagem | P |
 | R-18 | Conceder `EditorialAdmin` encerra permissões individuais antigas do módulo; completar em `contracts/README.md` a lista do que não é comparado | R-11 | Uma concessão antiga não volta a valer com o papel novo | F |
-| R-19 | Impedir que duas revogações simultâneas removam os dois últimos `PlatformAdmin` | R-18 | Com dois `revoke-role` ao mesmo tempo, um é recusado e sempre resta um administrador | P |
+| R-19 | Impedir que duas revogações simultâneas removam os dois últimos `PlatformAdmin` | R-18 | Com dois `revoke-role` ao mesmo tempo, um é recusado e sempre resta um administrador | F |
 | R-20 | Ajustes da revisão de R-11 e R-14: o teste de arquitetura trata a raiz `Testalume.Modules` como núcleo e recusa namespace desconhecido; o Swagger deixa de proibir campos em `VersionDetailsDto`; testar ETag malformado e ciclo de três categorias | R-12, R-14 | Violação plantada na raiz falha; um validador estrito aceita `details` válido no Swagger. Fazer antes de R-31 | P |
 
 ### Etapa 2: arrumar o núcleo
