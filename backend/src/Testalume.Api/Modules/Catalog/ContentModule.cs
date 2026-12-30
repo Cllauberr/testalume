@@ -18,6 +18,9 @@ public abstract class ContentModule(string key, string kind, Type detailsType)
     public abstract VersionDetails Write(VersionDetailsDto content, VersionDetails? current);
 
     public abstract VersionDetailsDto Read(VersionDetails details);
+
+    /// <summary>Textos dos detalhes que a busca pública deve achar, como o usuário os lê.</summary>
+    public abstract IEnumerable<string> SearchableTexts(VersionDetails details);
 }
 
 /// <summary>Base de um módulo: liga a entidade <typeparamref name="TDetails"/> ao formato HTTP <typeparamref name="TDto"/>.</summary>
@@ -39,7 +42,11 @@ public abstract class ContentModule<TDetails, TDto>(string key, string kind) : C
 
     public sealed override VersionDetailsDto Read(VersionDetails details) => ToDto((TDetails)details);
 
+    public sealed override IEnumerable<string> SearchableTexts(VersionDetails details) => SearchableTexts((TDetails)details);
+
     protected abstract void Apply(TDto content, TDetails details);
 
     protected abstract TDto ToDto(TDetails details);
+
+    protected abstract IEnumerable<string> SearchableTexts(TDetails details);
 }

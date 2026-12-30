@@ -210,6 +210,7 @@ public sealed class AuthoringService(
         var version = await context.ResourceVersions
             .Include(v => v.Resource)
             .Include(v => v.Details)
+            .Include(v => v.SearchText)
             .Include(v => v.Contributors)
             .Include(v => v.Terms)
             .AsSplitQuery()

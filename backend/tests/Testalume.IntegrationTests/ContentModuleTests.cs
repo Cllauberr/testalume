@@ -37,6 +37,8 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
         protected override void Apply(SampleDetailsDto content, SampleDetails details) => details.Code = content.Code;
 
         protected override SampleDetailsDto ToDto(SampleDetails details) => new() { Code = details.Code };
+
+        protected override IEnumerable<string> SearchableTexts(SampleDetails details) => [details.Code];
     }
 
     /// <summary>Faz o papel da configuração do EF e da migration, que um módulo real teria na API.</summary>
@@ -156,6 +158,8 @@ public sealed class ContentModuleTests(ContentModuleTests.SampleFactory factory)
         var published = await GetAsync(anonymous, $"/api/v1/resources/{resourceId}");
         AssertSample("E-2", published.GetProperty("details"));
         Assert.Equal("Comum", Assert.Single(published.GetProperty("terms").EnumerateArray()).GetProperty("name").GetString());
+        Assert.Single((await GetAsync(anonymous, "/api/v1/resources?q=e-2")).GetProperty("items").EnumerateArray());
+        Assert.Empty((await GetAsync(anonymous, "/api/v1/resources?q=e-1")).GetProperty("items").EnumerateArray());
         Assert.Single((await GetAsync(anonymous, $"/api/v1/resources?moduleKey={Module}")).GetProperty("items").EnumerateArray());
         Assert.Empty((await GetAsync(anonymous, $"/api/v1/resources?moduleKey={TestCases}&categoryId={categoryId}"))
             .GetProperty("items").EnumerateArray());

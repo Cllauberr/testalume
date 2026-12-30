@@ -21,6 +21,7 @@ namespace Testalume.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -643,6 +644,28 @@ namespace Testalume.Migrations
                     b.UseTpcMappingStrategy();
                 });
 
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.VersionSearchText", b =>
+                {
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("ResourceId", "VersionNumber");
+
+                    b.HasIndex("Text");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Text"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Text"), new[] { "gin_trgm_ops" });
+
+                    b.ToTable("VersionSearchTexts", (string)null);
+                });
+
             modelBuilder.Entity("Testalume.Modules.Identity.Domain.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1047,6 +1070,15 @@ namespace Testalume.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Testalume.Modules.Catalog.Domain.VersionSearchText", b =>
+                {
+                    b.HasOne("Testalume.Modules.Catalog.Domain.ResourceVersion", null)
+                        .WithOne("SearchText")
+                        .HasForeignKey("Testalume.Modules.Catalog.Domain.VersionSearchText", "ResourceId", "VersionNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Testalume.Modules.Identity.Domain.AuthSession", b =>
                 {
                     b.HasOne("Testalume.Modules.Identity.Domain.AppUser", null)
@@ -1096,6 +1128,8 @@ namespace Testalume.Migrations
                     b.Navigation("Contributors");
 
                     b.Navigation("Details");
+
+                    b.Navigation("SearchText");
                 });
 #pragma warning restore 612, 618
         }

@@ -63,6 +63,7 @@ public sealed class ResourceVersion
     public bool AiAssisted { get; set; }
     public string? ChangeSummary { get; set; }
     public VersionDetails? Details { get; set; }
+    public VersionSearchText? SearchText { get; set; }
     public List<VersionSource> Sources { get; set; } = [];
     public List<TaxonomyTerm> Terms { get; set; } = [];
     public required DateTimeOffset CreatedAt { get; init; }
@@ -77,6 +78,14 @@ public abstract class VersionDetails
 {
     public Guid ResourceId { get; init; }
     public int VersionNumber { get; init; }
+}
+
+/// <summary>Título, resumo e conteúdo já normalizados para a busca, em tabela própria para as listagens não os carregarem.</summary>
+public sealed class VersionSearchText
+{
+    public Guid ResourceId { get; init; }
+    public int VersionNumber { get; init; }
+    public string Text { get; set; } = string.Empty;
 }
 
 public sealed class VersionSource

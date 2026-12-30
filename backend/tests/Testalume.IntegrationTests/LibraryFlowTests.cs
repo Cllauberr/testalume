@@ -1690,6 +1690,173 @@ public sealed class LibraryFlowTests(ApiFactory factory)
         Assert.Equal("original", visible.GetProperty("details").GetProperty("steps")[0].GetProperty("action").GetString());
     }
 
+    private async Task<string> PublishContentAsync(Team team, JsonNode content)
+    {
+        var draft = await ReadDraftAsync(await CreateAsync(team, content).EnsureStatusAsync(HttpStatusCode.Created));
+        await DecideAsync(team.Reviewer, await SubmitAsync(team, draft), "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        return draft.ResourceId;
+    }
+
+    [Fact]
+    public async Task Search_requires_every_word_in_any_part_of_the_content()
+    {
+        var team = await CreateTeamAsync();
+        var content = FullContent();
+        content["title"] = "Cobrança recorrente";
+        content["summary"] = "Cartao em C# e .NET";
+        content["details"]!["preconditions"] = new JsonArray("Usuário logado", "Saldo de 100% em a_b");
+        content["details"]!["steps"] = new JsonArray(
+            new JsonObject { ["order"] = 1, ["action"] = @"Abrir C:\Temp", ["expectedResult"] = "Exibe ERR_CONNECTION_RESET" },
+            new JsonObject { ["order"] = 2, ["action"] = "Reenviar", ["expectedResult"] = "ÊXITO" });
+        var found = await PublishContentAsync(team, content);
+        // Só apareceria se %, _ ou \ valessem como curinga ou escape.
+        content = FullContent();
+        content["title"] = "100x axb CTemp C:Temp ERRxCONNECTIONxRESET";
+        var decoy = await PublishContentAsync(team, content);
+
+        async Task AssertFoundAsync(string text, params string[] expected)
+        {
+            var (ids, _) = await SearchAsync($"categoryId={team.CategoryId}&q={Uri.EscapeDataString(text)}");
+            Assert.True(expected.Order().SequenceEqual(ids), $"{text}: {ids.Count}");
+        }
+
+        string[] matches =
+        [
+            "cobrança", "cobranca", "COBRANÇA", "cobranc\u0327a", "cartão", "usuario", "saldo", "reenviar", "exito",
+            "exito cobranca", "cobranca\u00A0exito", "  temp   logado cartao saldo ", "obran", "obran onnec",
+            "C#", ".net", "ERR_CONNECTION_RESET", "err_connection", "100%", "%", "a_b", "_", @"c:\temp", @"\"
+        ];
+        foreach (var text in matches)
+        {
+            await AssertFoundAsync(text, found);
+        }
+
+        foreach (var text in new[] { "cobranca ausente", "recorrentecartao", "recorrente\\ncartao", "100_", "test-case" })
+        {
+            await AssertFoundAsync(text);
+        }
+
+        foreach (var text in new[] { "", " ", "\u0301", "\uFFFE", "temp", string.Join(' ', Enumerable.Repeat("e", 50)) })
+        {
+            await AssertFoundAsync(text, found, decoy);
+        }
+
+        await AssertFoundAsync("a b c d e i l m n o r s t u 0 1 # % _ . : \\ aa bb");
+        await AssertFoundAsync("a b c d e i l m n o r s t u 0 1 # % _ . : \\ ab er ca", found);
+        await factory.CreateClient().GetAsync($"/api/v1/resources?q={new string('a', 101)}").EnsureStatusAsync(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Search_accepts_fifty_words_and_combines_with_every_filter()
+    {
+        var team = await CreateTeamAsync();
+        var tag = await CreateTermAsync(team.Admin);
+        const string words = "a b c d e f g h i j k l m n o p q r s t u v w x y z 0 1 2 3 4 5 6 7 8 9 ! @ # $ % ^ & * ( ) - _ = +";
+        Assert.Equal(50, words.Split(' ').Length);
+
+        var content = WithAction(words.Replace(" ", ""));
+        content["termIds"] = new JsonArray(tag.Id);
+        var found = await PublishContentAsync(team, content);
+        await PublishContentAsync(team, WithAction(words.Replace(" ", "")));
+        content = FullContent();
+        content["termIds"] = new JsonArray(tag.Id);
+        await PublishContentAsync(team, content);
+
+        var filters = $"q={Uri.EscapeDataString(words)}&termId={tag.Id}&moduleKey={Module}&sort=titleAsc&pageSize=1";
+        var (ids, hasNext) = await SearchAsync($"{filters}&language=pt-BR&categoryId={team.CategoryId}");
+        Assert.Equal([found], ids);
+        Assert.False(hasNext);
+        Assert.Empty((await SearchAsync($"{filters}&language=en-US")).Ids);
+        Assert.Empty((await SearchAsync($"{filters}&categoryId={Guid.NewGuid()}")).Ids);
+    }
+
+    [Fact]
+    public async Task Search_sees_only_the_current_published_version()
+    {
+        var team = await CreateTeamAsync();
+        var platform = await (await factory.CreateUserAsync((Roles.PlatformAdmin, null))).EnableMfaAsync();
+        var old = $"w{Guid.NewGuid():N}";
+        var current = $"w{Guid.NewGuid():N}";
+        // Sempre visível, em outra categoria: um item oculto apareceria ao lado dele ou em hasNext.
+        var visible = await PublishContentAsync(await CreateTeamAsync(), WithAction($"{old} {current}"));
+
+        async Task AssertHiddenAsync(string word)
+        {
+            var (ids, hasNext) = await SearchAsync($"q={word}&pageSize=1");
+            Assert.Equal([visible], ids);
+            Assert.False(hasNext);
+        }
+
+        async Task AssertShownAsync(string word, string resourceId)
+        {
+            Assert.Contains(resourceId, (await SearchAsync($"q={word}")).Ids);
+            Assert.True((await SearchAsync($"q={word}&pageSize=1")).HasNext);
+        }
+
+        var first = await ReadDraftAsync(await CreateAsync(team, WithAction(old)).EnsureStatusAsync(HttpStatusCode.Created));
+        await AssertHiddenAsync(old);
+        var submission = await SubmitAsync(team, first);
+        await AssertHiddenAsync(old);
+        await DecideAsync(team.Reviewer, submission, "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertShownAsync(old, first.ResourceId);
+
+        var url = $"/api/v1/resources/{first.ResourceId}";
+        var second = await ReadDraftAsync(await team.Author.Client.PostAsJsonAsync($"{url}/versions", WithAction(current))
+            .EnsureStatusAsync(HttpStatusCode.Created));
+        await AssertHiddenAsync(current);
+        submission = await SubmitAsync(team, second);
+        await AssertHiddenAsync(current);
+        await AssertShownAsync(old, first.ResourceId);
+        await DecideAsync(team.Reviewer, submission, "approve").EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertShownAsync(current, first.ResourceId);
+        await AssertHiddenAsync(old);
+
+        var incident = new { justification = "Incidente.", incidentReference = "INC-1" };
+        await platform.Client.PutAsJsonAsync($"{url}/emergency-block", incident).EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertHiddenAsync(current);
+        await platform.Client.DeleteAsync($"{url}/emergency-block?incidentReference=INC-1").EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertShownAsync(current, first.ResourceId);
+
+        var reason = new { justification = "Teste." };
+        await team.Admin.Client.PostAsJsonAsync($"{url}/archive", reason).EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertHiddenAsync(current);
+        await team.Admin.Client.PostAsJsonAsync($"{url}/restore", reason).EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertShownAsync(current, first.ResourceId);
+
+        var slug = $"h-{Guid.NewGuid():N}";
+        await SendAsync(
+                team.Admin.Client, HttpMethod.Put, $"{Categories}/{team.CategoryId}",
+                new { name = slug, slug, isPublishable = false }, team.CategoryETag)
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        await AssertHiddenAsync(current);
+    }
+
+    [Fact]
+    public async Task Search_follows_the_last_accepted_edit_of_the_draft()
+    {
+        var team = await CreateTeamAsync();
+        var draft = await ReadDraftAsync(await CreateAsync(team, WithAction("inicial")).EnsureStatusAsync(HttpStatusCode.Created));
+        HttpResponseMessage? first = null;
+        await using var paused = PausedAt(Permissions.ResourceEditOwn, async () =>
+            first = await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, WithAction("primeira"), draft.ETag)
+                .EnsureStatusAsync(HttpStatusCode.OK));
+        await SendAsync(ClientOf(paused, team.Author), HttpMethod.Put, draft.Url, WithAction("segunda"), draft.ETag)
+            .EnsureStatusAsync(HttpStatusCode.PreconditionFailed);
+        var saved = await ReadDraftAsync(first!);
+        // O texto é gravado antes dos termos: recusar o termo precisa desfazê-lo.
+        var invalid = WithAction("terceira");
+        invalid["termIds"] = new JsonArray(Guid.NewGuid().ToString());
+        await SendAsync(team.Author.Client, HttpMethod.Put, draft.Url, invalid, saved.ETag).EnsureStatusAsync(HttpStatusCode.BadRequest);
+
+        await DecideAsync(team.Reviewer, await SubmitAsync(team, saved), "approve").EnsureStatusAsync(HttpStatusCode.OK);
+
+        Assert.Equal([draft.ResourceId], (await SearchAsync($"q=primeira&categoryId={team.CategoryId}")).Ids);
+        foreach (var word in new[] { "inicial", "segunda", "terceira" })
+        {
+            Assert.Empty((await SearchAsync($"q={word}&categoryId={team.CategoryId}")).Ids);
+        }
+    }
+
     [Fact]
     public async Task Null_character_is_refused_outside_the_content()
     {

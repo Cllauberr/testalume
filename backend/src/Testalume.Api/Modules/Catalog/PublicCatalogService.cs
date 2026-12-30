@@ -12,11 +12,11 @@ public sealed class PublicCatalogService(TestalumeDbContext context, ContentMapp
         SearchQuery query, CancellationToken cancellationToken)
     {
         var rows = Published();
-        if (!string.IsNullOrWhiteSpace(query.Q))
+        var words = ContentMapper.NormalizeForSearch(query.Q ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var word in words.Distinct())
         {
-            var pattern = $"%{query.Q.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
-            rows = rows.Where(x => EF.Functions.ILike(x.Version.Title, pattern, "\\")
-                || EF.Functions.ILike(x.Version.Summary!, pattern, "\\"));
+            var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            rows = rows.Where(x => EF.Functions.ILike(x.Version.SearchText!.Text, pattern, "\\"));
         }
 
         if (query.ModuleKey is { } module)

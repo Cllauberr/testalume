@@ -6,7 +6,10 @@ namespace Testalume.Modules.Catalog;
 
 public sealed class ContentMapper(IEnumerable<ContentModule> modules)
 {
-    /// <summary>Não altera os termos, que dependem do banco.</summary>
+    /// <summary>
+    /// Não altera os termos, que dependem do banco. Em versão já gravada, exige <see cref="ResourceVersion.Details"/>
+    /// e <see cref="ResourceVersion.SearchText"/> carregados.
+    /// </summary>
     public void Apply(ResourceVersion version, string moduleKey, VersionContentDto content, DateTimeOffset now)
     {
         version.Title = content.Title.Trim();
@@ -16,7 +19,11 @@ public sealed class ContentMapper(IEnumerable<ContentModule> modules)
         version.Origin = content.Origin;
         version.AiAssisted = content.AiAssisted;
         version.ChangeSummary = content.ChangeSummary;
-        version.Details = Module(moduleKey).Write(content.Details, version.Details);
+        var module = Module(moduleKey);
+        version.Details = module.Write(content.Details, version.Details);
+        version.SearchText ??= new VersionSearchText();
+        version.SearchText.Text = NormalizeForSearch(string.Join('\n',
+            new[] { version.Title, version.Summary }.OfType<string>().Concat(module.SearchableTexts(version.Details))));
         version.Sources = content.Sources
             .Select(s => new VersionSource
             {
@@ -85,6 +92,14 @@ public sealed class ContentMapper(IEnumerable<ContentModule> modules)
 
         var slug = builder.ToString().Trim('-');
         return slug.Length == 0 ? "item" : slug;
+    }
+
+    /// <summary>Sem acentos e em minúsculas. A migration que preencheu os textos antigos repete esta regra em SQL.</summary>
+    public static string NormalizeForSearch(string text)
+    {
+        // U+FFFE não é um caractere, e Normalize lança exceção ao encontrá-lo.
+        var decomposed = text.Replace("\uFFFE", "").Normalize(NormalizationForm.FormD);
+        return string.Concat(decomposed.Where(c => c is < '\u0300' or > '\u036F')).ToLowerInvariant();
     }
 
     private ContentModule Module(string key) => modules.Single(m => m.Key == key);

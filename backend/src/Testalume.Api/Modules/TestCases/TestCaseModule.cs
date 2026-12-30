@@ -23,4 +23,7 @@ public sealed class TestCaseModule() : ContentModule<TestCaseDetails, TestCaseDe
             .Select(s => new TestCaseStepDto { Order = s.Order, Action = s.Action, ExpectedResult = s.ExpectedResult })
             .ToList()
     };
+
+    protected override IEnumerable<string> SearchableTexts(TestCaseDetails details) =>
+        [.. details.Preconditions, .. details.Steps.SelectMany(s => new[] { s.Action, s.ExpectedResult })];
 }

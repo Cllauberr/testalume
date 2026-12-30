@@ -70,6 +70,9 @@ internal sealed class ResourceVersionConfiguration : IEntityTypeConfiguration<Re
         builder.HasOne(v => v.Details).WithOne()
             .HasForeignKey<VersionDetails>(d => new { d.ResourceId, d.VersionNumber })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(v => v.SearchText).WithOne()
+            .HasForeignKey<VersionSearchText>(t => new { t.ResourceId, t.VersionNumber })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(v => v.Contributors).WithOne()
             .HasForeignKey(c => new { c.ResourceId, c.VersionNumber })
             .OnDelete(DeleteBehavior.Restrict);
@@ -92,6 +95,16 @@ internal sealed class VersionDetailsConfiguration : IEntityTypeConfiguration<Ver
         // Uma tabela por módulo, sem tabela comum.
         builder.UseTpcMappingStrategy();
         builder.HasKey(d => new { d.ResourceId, d.VersionNumber });
+    }
+}
+
+internal sealed class VersionSearchTextConfiguration : IEntityTypeConfiguration<VersionSearchText>
+{
+    public void Configure(EntityTypeBuilder<VersionSearchText> builder)
+    {
+        builder.ToTable("VersionSearchTexts");
+        builder.HasKey(t => new { t.ResourceId, t.VersionNumber });
+        builder.HasIndex(t => t.Text).HasMethod("gin").HasOperators("gin_trgm_ops");
     }
 }
 

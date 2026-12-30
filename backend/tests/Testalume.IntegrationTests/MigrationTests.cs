@@ -1,9 +1,14 @@
+using System.Net;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testalume.Infrastructure.Persistence;
+using Testalume.Modules.Authorization.Domain;
+using Testalume.Modules.Catalog;
+using Testalume.Modules.Catalog.Domain;
 using Testalume.Modules.TestCases.Domain;
 
 namespace Testalume.IntegrationTests;
@@ -123,6 +128,128 @@ public sealed class MigrationTests
 
         await migrator.MigrateAsync(before);
         Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Existing_versions_receive_the_same_search_text_the_api_writes()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var author = await factory.CreateUserAsync((Roles.Contributor, "test-case-library"));
+        var reviewer = await factory.CreateUserAsync((Roles.Reviewer, "test-case-library"));
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        var migrator = context.GetService<IMigrator>();
+        const string before = "VersionTerms";
+        const string rows = """
+            SELECT to_jsonb(v)::text AS "Value" FROM "ResourceVersions" v
+            UNION ALL SELECT to_jsonb(d)::text FROM "TestCaseDetails" d
+            """;
+        // Todos os caracteres do plano básico. O espaço os separa porque a ordem entre acentos seguidos, fora dos que
+        // a busca ignora, varia com a versão do Unicode do banco e do sistema.
+        var characters = string.Join(' ', Enumerable.Range(1, 0xFFFF).Select(code => (char)code).Where(c => !char.IsSurrogate(c)));
+        await migrator.MigrateAsync(before);
+        await context.Database.ExecuteSqlAsync($$"""
+            INSERT INTO "TaxonomyCategories" ("Id", "ModuleKey", "Name", "Slug", "IsPublishable", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000c1', 'test-case-library', 'c', 'c', true, gen_random_uuid());
+            INSERT INTO "Resources" ("Id", "ModuleKey", "CategoryId", "Availability", "PublishedVersionNumber", "CreatedAt", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000a1', 'test-case-library', '00000000-0000-0000-0000-0000000000c1',
+                'Active', 1, now(), gen_random_uuid());
+            INSERT INTO "ResourceVersions" ("ResourceId", "Number", "Status", "Title", "Slug", "Summary", "Language", "Origin",
+                "AiAssisted", "CreatedAt", "UpdatedAt", "PublishedAt", "Revision", "Sources")
+            SELECT '00000000-0000-0000-0000-0000000000a1', number, status, title, 's', summary, 'pt-BR', 'Original', false,
+                now(), now(), CASE WHEN status = 'Published' THEN now() END, gen_random_uuid(), '[]'
+            FROM (VALUES (1, 'Published', 'Cobrança', NULL), (2, 'Rejected', 'Recusada', ''), (3, 'Draft', 'Rascunho', 'É só'))
+                AS v (number, status, title, summary);
+            INSERT INTO "TestCaseDetails" ("ResourceId", "VersionNumber", "Priority", "Preconditions", "Steps")
+            VALUES
+                ('00000000-0000-0000-0000-0000000000a1', 1, 'P1', ARRAY['Um', {{characters}}, '𐐀 İ ΟΔΟΣ e' || chr(769)], '[]'),
+                ('00000000-0000-0000-0000-0000000000a1', 2, 'P1', ARRAY[]::text[],
+                    '[{"Order": 2, "Action": "B", "ExpectedResult": "2"}, {"Order": 1, "Action": "Ação \"ç\"", "ExpectedResult": "C:\\x\n"}]'),
+                ('00000000-0000-0000-0000-0000000000a1', 3, 'P1', ARRAY['Pré', 'Outra'],
+                    '[{"Order": 1, "Action": "Conexão", "ExpectedResult": "ERR_1"}]');
+            INSERT INTO "VersionContributors" ("ResourceId", "VersionNumber", "UserId", "IsPrimary")
+            SELECT '00000000-0000-0000-0000-0000000000a1', 3, "Id", true FROM "AspNetUsers" WHERE "Email" = {{author.Email}};
+            """);
+        var expected = await context.Database.SqlQueryRaw<string>(rows).ToListAsync();
+        Assert.Equal(6, expected.Count);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        Assert.False(context.Database.HasPendingModelChanges());
+        var mapper = scope.ServiceProvider.GetRequiredService<ContentMapper>();
+        var versions = await context.ResourceVersions.AsNoTracking()
+            .Include(v => v.Details).Include(v => v.Terms).Include(v => v.SearchText).ToListAsync();
+        Assert.Equal(3, versions.Count);
+        foreach (var version in versions)
+        {
+            var rewritten = new ResourceVersion { ResourceId = version.ResourceId, Number = version.Number, CreatedAt = version.CreatedAt };
+            mapper.Apply(rewritten, "test-case-library", mapper.Content(version, "test-case-library"), version.UpdatedAt);
+            Assert.Equal(rewritten.SearchText!.Text, version.SearchText!.Text);
+        }
+
+        // Na volta a extensão fica, porque pode ser anterior; a nova ida precisa aceitá-la.
+        await migrator.MigrateAsync(before);
+        Assert.Equal(expected, await context.Database.SqlQueryRaw<string>(rows).ToListAsync());
+        Assert.Single(await context.Database.SqlQueryRaw<string>(
+            """SELECT extname::text AS "Value" FROM pg_extension WHERE extname = 'pg_trgm'""").ToListAsync());
+        await migrator.MigrateAsync();
+
+        const string url = "/api/v1/resources/00000000-0000-0000-0000-0000000000a1/versions/3";
+        const string search = "/api/v1/resources?q=conexao%20err_1";
+        async Task<int> CountAsync() =>
+            (await (await factory.CreateClient().GetAsync(search).EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync())
+                .GetProperty("items").GetArrayLength();
+        Assert.Equal(0, await CountAsync());
+        var submit = new HttpRequestMessage(HttpMethod.Post, $"{url}/submissions");
+        submit.Headers.IfMatch.Add((await author.Client.GetAsync(url).EnsureStatusAsync(HttpStatusCode.OK)).Headers.ETag!);
+        var submission = await (await author.Client.SendAsync(submit).EnsureStatusAsync(HttpStatusCode.Created)).ReadJsonAsync();
+        await reviewer.Client.PostAsync(
+                $"/api/v1/moderation/submissions/{submission.GetProperty("submissionId").GetString()}/approve", null)
+            .EnsureStatusAsync(HttpStatusCode.OK);
+        Assert.Equal(1, await CountAsync());
+    }
+
+    [Fact]
+    public async Task Search_over_thousands_of_versions_uses_the_index()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestalumeDbContext>();
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "TaxonomyCategories" ("Id", "ModuleKey", "Name", "Slug", "IsPublishable", "Revision")
+            VALUES ('00000000-0000-0000-0000-0000000000c1', 'test-case-library', 'c', 'c', true, gen_random_uuid());
+            INSERT INTO "Resources" ("Id", "ModuleKey", "CategoryId", "Availability", "PublishedVersionNumber", "CreatedAt", "Revision")
+            SELECT gen_random_uuid(), 'test-case-library', '00000000-0000-0000-0000-0000000000c1', 'Active', 1, now(), gen_random_uuid()
+            FROM generate_series(1, 5000);
+            INSERT INTO "ResourceVersions" ("ResourceId", "Number", "Status", "Title", "Slug", "Language", "Origin", "AiAssisted",
+                "CreatedAt", "UpdatedAt", "PublishedAt", "Revision", "Sources")
+            SELECT "Id", 1, 'Published', 't', 't', 'pt-BR', 'Original', false, now(), now(), now(), gen_random_uuid(), '[]'
+            FROM "Resources";
+            INSERT INTO "VersionSearchTexts" ("ResourceId", "VersionNumber", "Text")
+            SELECT "Id", 1, (SELECT string_agg(md5("Id"::text || n), ' ') FROM generate_series(1, 20) n) FROM "Resources";
+            UPDATE "VersionSearchTexts" SET "Text" = "Text" || ' conexao recusada'
+            WHERE "ResourceId" = (SELECT "Id" FROM "Resources" LIMIT 1);
+            """);
+        await context.Database.ExecuteSqlRawAsync("VACUUM ANALYZE");
+        const string scans = """
+            SELECT pg_stat_get_numscans('"IX_VersionSearchTexts_Text"'::regclass) AS "Value"
+            """;
+        var initial = await context.Database.SqlQueryRaw<long>(scans).SingleAsync();
+
+        var page = await (await factory.CreateClient().GetAsync("/api/v1/resources?q=recusada%20conex%C3%A3o")
+            .EnsureStatusAsync(HttpStatusCode.OK)).ReadJsonAsync();
+
+        Assert.Equal(1, page.GetProperty("items").GetArrayLength());
+        // O PostgreSQL publica a contagem de uso do índice pouco depois da consulta.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (await context.Database.SqlQueryRaw<long>(scans).SingleAsync() == initial)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The search did not use the index.");
+            await Task.Delay(100);
+        }
     }
 
     [Fact]
