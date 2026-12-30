@@ -6,7 +6,7 @@ Para mudar o HTTP: altere este arquivo, depois a API, depois rode `npm run types
 
 O teste **não** compara; confira à mão ao mudar:
 
-- limites de tamanho e de valor (`minLength`, `maxLength`, `minItems`, `maxItems`, `minimum`, `maximum`);
+- limites de tamanho e de valor (`minLength`, `maxLength`, `minItems`, `maxItems`, `uniqueItems`, `minimum`, `maximum`);
 - `pattern` e `default`;
 - `additionalProperties: false`, ou seja, a recusa de campos desconhecidos;
 - cabeçalhos de resposta, como `ETag` e `Location`;
