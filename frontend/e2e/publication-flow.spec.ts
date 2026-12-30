@@ -399,6 +399,141 @@ test("escolher termos entre muitos, com limite, conflito e termo arquivado", asy
   });
 });
 
+test("filtrar o catálogo por termos, com busca, páginas e endereço inválido", async ({ page, request, browser }) => {
+  const [author, reviewer] = ["filter-author", "filter-reviewer"].map((name) => `${name}-${run}@example.test`);
+  const token = await signInAsNewAdmin(page, request, author);
+  grant(author, "Contributor");
+  await register(page, reviewer);
+  grant(reviewer, "Reviewer");
+  const reviewToken = (await call(request, "POST", "/identity/sessions", undefined, { email: reviewer, password })).body.accessToken;
+
+  const create = async (type: string, name: string) =>
+    (await call(request, "POST", "/terms", token, { type, name: `${name} ${run}`, slug: `${name.toLowerCase()}-${run}` })).body;
+  const common = await create("Tag", "Abrangente");
+  const rare = await create("Technology", "Rara");
+  const { categoryId } = (await call(request, "POST", "/taxonomies/test-case-library/categories", token, {
+    name: `Filtro ${run}`,
+    slug: `filtro-${run}`,
+    isPublishable: true,
+  })).body;
+  const publish = async (title: string, termIds: string[]) => {
+    const { body, etag } = await call(request, "POST", "/resources", token, {
+      moduleKey: "test-case-library",
+      categoryId,
+      initialVersion: {
+        title: `${title} ${run}`,
+        language: "pt-BR",
+        origin: "Original",
+        aiAssisted: false,
+        details: { kind: "test-case", priority: "P2", steps: [{ order: 1, action: "Agir", expectedResult: "Resultado" }] },
+        sources: [],
+        termIds,
+      },
+    });
+    const submission = await call(request, "POST", `/resources/${body.resourceId}/versions/1/submissions`, token, undefined, etag);
+    await call(request, "POST", `/moderation/submissions/${submission.body.submissionId}/approve`, reviewToken, {});
+  };
+  await publish("Especial", [common.termId, rare.termId]);
+  await publish("Só a rara", [rare.termId]);
+  await createMany(20, (i) => publish(`Comum ${i}`, [common.termId]));
+
+  const results = page.getByRole("main").getByRole("heading", { level: 2 }).getByRole("link");
+  const filters = page.getByRole("region", { name: "Filtros ativos" });
+  const search = page.getByRole("button", { name: "Buscar" });
+  const openFilters = (tab: Page) => tab.getByText("Filtrar por tags e tecnologias").click();
+  // Exato, para não achar também o link que remove o filtro.
+  const term = (tab: Page, name: string) => tab.getByLabel(name, { exact: true });
+  const query = () => new URL(page.url()).searchParams;
+  await page.context().clearCookies();
+
+  await test.step("o caso precisa ter todos os termos escolhidos", async () => {
+    await page.goto("/");
+    await openFilters(page);
+    await term(page, common.name).check();
+    await term(page, rare.name).check();
+    await search.click();
+    await expect(results).toHaveText([`Especial ${run}`]);
+    await expect(filters.getByRole("listitem")).toHaveCount(2);
+    expect(query().getAll("termId").sort()).toEqual([common.termId, rare.termId].sort());
+    expect(query().has("termName")).toBe(false);
+  });
+
+  await test.step("o filtro se mantém ao paginar; mudar a busca volta à primeira página", async () => {
+    await filters.getByRole("link", { name: `Remover o filtro ${rare.name}` }).click();
+    await expect(results).toHaveCount(20);
+    await page.getByRole("link", { name: "Próxima" }).click();
+    await expect(results).toHaveCount(1);
+    await expect(filters).toContainText(common.name);
+    expect(query().get("page")).toBe("2");
+
+    await page.getByLabel("Pesquisar").fill("especial");
+    await search.click();
+    await expect(results).toHaveText([`Especial ${run}`]);
+    expect(query().has("page")).toBe(false);
+    expect(query().getAll("termId")).toEqual([common.termId]);
+
+    await page.goBack();
+    await expect(results).toHaveCount(1);
+    expect(query().get("page")).toBe("2");
+    await page.getByRole("link", { name: "Anterior" }).click();
+    await expect(results).toHaveCount(20);
+    await expect(term(page, common.name)).toBeChecked();
+    await expect(term(page, rare.name)).not.toBeChecked();
+  });
+
+  await test.step("sem resultado, a página oferece limpar tudo", async () => {
+    await page.getByLabel("Pesquisar").fill("inexistente");
+    await search.click();
+    await expect(page.getByText("Nenhum caso publicado atende à busca e aos filtros.")).toBeVisible();
+    await page.getByRole("link", { name: "Limpar busca e filtros" }).click();
+    await expect(results).toHaveCount(20);
+    await expect(filters).toHaveCount(0);
+    await expect(page.getByLabel("Pesquisar")).toHaveValue("");
+    await expect(term(page, common.name)).not.toBeChecked();
+  });
+
+  await test.step("endereço com filtro inválido, repetido ou em excesso continua útil", async () => {
+    await page.goto(`/?termId=abc&termId=${rare.termId}&termId=${rare.termId.toUpperCase()}`);
+    await expect(page.getByText("O endereço tem um filtro inválido, que foi ignorado.")).toBeVisible();
+    await expect(filters.getByRole("listitem")).toHaveCount(1);
+    await expect(results).toHaveCount(2);
+
+    const unknown = Array.from({ length: 5 }, (_, i) => `termId=00000000-0000-4000-8000-00000000000${i}`);
+    await page.goto(`/?termId=${rare.termId}&${unknown.join("&")}`);
+    await expect(page.getByText("O filtro aceita até 5 termos e há 6.")).toBeVisible();
+    await filters.getByRole("link", { name: `Remover o filtro ${rare.name}` }).click();
+    await expect(page.getByText("Nenhum caso publicado atende à busca e aos filtros.")).toBeVisible();
+    await expect(filters.getByRole("listitem")).toHaveCount(5);
+  });
+
+  await test.step("sem JavaScript, os termos do caso levam ao catálogo e o filtro funciona", async () => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL: "http://localhost:3099" });
+    const tab = await context.newPage();
+    const links = tab.getByRole("main").getByRole("heading", { level: 2 }).getByRole("link");
+    await tab.goto(`/?q=especial+${run}`);
+    await links.click();
+    await tab.getByRole("link", { name: rare.name }).click();
+    await expect(links).toHaveCount(2);
+    await openFilters(tab);
+    await term(tab, common.name).check();
+    await tab.getByRole("button", { name: "Buscar" }).click();
+    await expect(links).toHaveText([`Especial ${run}`]);
+    await context.close();
+  });
+
+  await test.step("termo arquivado continua no filtro, sem nome, até ser removido", async () => {
+    await archive(request, token, rare);
+    await page.goto(`/?termId=${rare.termId}`);
+    await expect(results).toHaveCount(2);
+    await page.getByLabel("Pesquisar").fill("especial");
+    await search.click();
+    await expect(results).toHaveText([`Especial ${run}`]);
+    await filters.getByRole("link", { name: "Remover o filtro Termo arquivado ou desconhecido" }).click();
+    await expect(filters).toHaveCount(0);
+    expect(query().get("q")).toBe("especial");
+  });
+});
+
 test("editar uma categoria-filha mantém a mãe, mesmo com mais de uma página de categorias", async ({ page, request }) => {
   const token = await signInAsNewAdmin(page, request, `categories-${run}@example.test`);
   const categories = "/taxonomies/test-case-library/categories";
