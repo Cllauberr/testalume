@@ -2,13 +2,14 @@ import { ActionForm } from "@/components/action-form";
 import { ContentFields } from "@/components/content-fields";
 import { ContentView } from "@/components/content-view";
 import { newVersion, saveDraft, submitDraft } from "@/lib/actions";
-import { id, load, versionNumber, type Schemas } from "@/lib/api";
+import { id, load, loadActiveTerms, versionNumber, type Schemas } from "@/lib/api";
 
 export default async function VersionPage({ params }: PageProps<"/author/[resourceId]/[version]">) {
   const route = await params;
   const resourceId = id(route.resourceId);
   const number = versionNumber(route.version);
   const { data, etag } = await load<Schemas["VersionResponse"]>(`/api/v1/resources/${resourceId}/versions/${number}`);
+  const activeTerms = data.versionStatus === "Draft" ? await loadActiveTerms() : [];
   const identifiers = (
     <>
       <input type="hidden" name="resourceId" value={resourceId} />
@@ -37,7 +38,7 @@ export default async function VersionPage({ params }: PageProps<"/author/[resour
         <>
           <ActionForm action={saveDraft} submit="Salvar rascunho">
             {identifiers}
-            <ContentFields content={data.content} />
+            <ContentFields content={data.content} activeTerms={activeTerms} usedTerms={data.terms} />
           </ActionForm>
           <section className="card stack">
             <h2>Enviar para revisão</h2>
@@ -47,7 +48,7 @@ export default async function VersionPage({ params }: PageProps<"/author/[resour
         </>
       ) : (
         <>
-          <ContentView details={data.content.details} sources={data.content.sources} />
+          <ContentView details={data.content.details} sources={data.content.sources} terms={data.terms} />
           {data.versionStatus !== "InReview" && (
             <ActionForm action={newVersion} submit="Criar nova versão" variant="button secondary">{identifiers}</ActionForm>
           )}

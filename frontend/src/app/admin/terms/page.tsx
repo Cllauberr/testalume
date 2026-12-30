@@ -1,15 +1,11 @@
 import { ActionForm } from "@/components/action-form";
 import { saveTerm } from "@/lib/actions";
 import { loadAll, type Schemas } from "@/lib/api";
+import { TERM_TYPES } from "@/lib/term-types";
 
 export const metadata = { title: "Tags e tecnologias" };
 
 type Term = Schemas["TermAdminResponse"];
-
-const TYPES: { type: Schemas["TermType"]; label: string; plural: string }[] = [
-  { type: "Tag", label: "Tag", plural: "Tags" },
-  { type: "Technology", label: "Tecnologia", plural: "Tecnologias" },
-];
 
 export default async function TermsPage() {
   const terms = await loadAll<Term>("/api/v1/terms?includeArchived=true");
@@ -25,7 +21,7 @@ export default async function TermsPage() {
         <h2>Novo termo</h2>
         <TermForm />
       </section>
-      {TYPES.map(({ type, plural }) => {
+      {TERM_TYPES.map(({ type, plural }) => {
         const items = terms.filter((term) => term.type === type);
         return (
           <section key={type} aria-labelledby={type} className="stack">
@@ -61,7 +57,7 @@ function TermForm({ term }: { term?: Term }) {
             <label>
               Tipo (não muda depois)
               <select name="type">
-                {TYPES.map(({ type, label }) => <option key={type} value={type}>{label}</option>)}
+                {TERM_TYPES.map(({ type, label }) => <option key={type} value={type}>{label}</option>)}
               </select>
             </label>
           )}

@@ -21,7 +21,7 @@ export default async function SubmissionPage({ params }: PageProps<"/review/[sub
         {data.content.aiAssisted && " · assistido por IA"}
       </p>
       {data.content.summary && <p>{data.content.summary}</p>}
-      <ContentView details={data.content.details} sources={data.content.sources} />
+      <ContentView details={data.content.details} sources={data.content.sources} terms={data.terms} />
       {data.canDecide ? (
         DECISIONS.map((decision) => (
           <section key={decision.value} className="card">

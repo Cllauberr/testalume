@@ -1,15 +1,27 @@
 import type { Schemas } from "@/lib/api";
+import { TERM_TYPES } from "@/lib/term-types";
 
 export function ContentView({
   details,
   sources,
+  terms,
 }: {
   details: Schemas["TestCaseDetails"];
   sources?: Schemas["Source"][];
+  terms: Schemas["TermSummary"][];
 }) {
   return (
     <div className="stack">
       <p className="muted">Prioridade {details.priority}</p>
+      {TERM_TYPES.map(({ type, plural }) => {
+        const items = terms.filter((term) => term.type === type);
+        return items.length > 0 && (
+          <section key={type} aria-labelledby={type}>
+            <h2 id={type}>{plural}</h2>
+            <ul>{items.map((term) => <li key={term.termId}>{term.name}</li>)}</ul>
+          </section>
+        );
+      })}
       {!!details.preconditions?.length && (
         <section>
           <h2>Pré-condições</h2>

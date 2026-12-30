@@ -59,6 +59,10 @@ export async function loadAll<T>(path: string): Promise<T[]> {
   }
 }
 
+export function loadActiveTerms(): Promise<Schemas["TermSummary"][]> {
+  return loadAll("/api/v1/terms?includeArchived=false");
+}
+
 export const getMe = cache(async (): Promise<Me | null> => {
   if (!(await accessToken())) return null;
   const result = await api<Me>("/api/v1/identity/me");

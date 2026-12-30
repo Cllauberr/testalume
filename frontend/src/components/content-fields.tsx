@@ -2,11 +2,21 @@
 
 import { useState } from "react";
 import type { components } from "@/lib/api-types";
+import { TermPicker } from "./term-picker";
 
 type Content = components["schemas"]["VersionContent"];
+type Term = components["schemas"]["TermSummary"];
 type Step = { key: number; action: string; expectedResult: string };
 
-export function ContentFields({ content }: { content?: Content }) {
+export function ContentFields({
+  content,
+  activeTerms,
+  usedTerms = [],
+}: {
+  content?: Content;
+  activeTerms: Term[];
+  usedTerms?: Term[];
+}) {
   const [steps, setSteps] = useState<Step[]>(
     content?.details.steps.map((step, index) => ({ key: index, action: step.action, expectedResult: step.expectedResult })) ?? [
       { key: 0, action: "", expectedResult: "" },
@@ -17,7 +27,6 @@ export function ContentFields({ content }: { content?: Content }) {
 
   return (
     <>
-      {content?.termIds.map((termId) => <input key={termId} type="hidden" name="termId" value={termId} />)}
       <label>
         Título
         <input name="title" maxLength={200} required defaultValue={content?.title} />
@@ -59,6 +68,8 @@ export function ContentFields({ content }: { content?: Content }) {
         Pré-condições (uma por linha)
         <textarea name="preconditions" defaultValue={content?.details.preconditions?.join("\n")} />
       </label>
+
+      <TermPicker active={activeTerms} used={usedTerms} />
 
       <fieldset className="stack">
         <legend>Passos</legend>
