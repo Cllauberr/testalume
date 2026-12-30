@@ -21,7 +21,7 @@ security:
 tags:
   - { name: Catalog, description: Leitura pública. }
   - { name: Authoring, description: Autoria de rascunhos e submissões. }
-  - { name: Moderation, description: "Revisão editorial, apelações e disponibilidade." }
+  - { name: Moderation, description: "Revisão editorial, apelações, avisos e disponibilidade." }
   - { name: Taxonomy, description: "Categorias por módulo; tags, tecnologias e fornecedores da plataforma toda." }
   - { name: Identity, description: "Contas, sessão e MFA." }
 
@@ -292,6 +292,61 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Justification' } } } }
       responses:
         '201': { $ref: '#/components/responses/AppealCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/resources/{resourceId}/reports:
+    parameters: [ { $ref: '#/components/parameters/ResourceId' } ]
+    post:
+      tags: [Moderation]
+      operationId: reportResource
+      summary: Avisar conteúdo incorreto ou desatualizado
+      description: |
+        Vale para o recurso público e guarda a versão publicada no momento. O segundo aviso aberto da mesma conta no recurso responde 409.
+        Cada conta envia até 10 avisos em 24 horas, encerrados ou não; o seguinte responde 429, com o tempo de espera em `Retry-After`.
+        A identidade de quem avisa não aparece em nenhuma resposta.
+      x-gate: 1
+      x-authorization: { permission: null, rules: "Qualquer conta autenticada; recurso Active com versão Published vigente em categoria publicável." }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReportRequest' } } } }
+      responses:
+        '201': { $ref: '#/components/responses/ReportCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/moderation/reports:
+    get:
+      tags: [Moderation]
+      operationId: listReports
+      summary: Listar avisos abertos no escopo, do mais antigo ao mais novo
+      x-gate: 1
+      x-authorization: { permission: report.resolve, rules: "Somente módulos do grant; o aviso continua na lista se o recurso sair do ar ou ganhar versão nova." }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200': { description: Avisos abertos., content: { application/json: { schema: { $ref: '#/components/schemas/ReportPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/moderation/reports/{reportId}/resolution:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Moderation]
+      operationId: resolveReport
+      summary: Encerrar aviso
+      x-gate: 1
+      x-authorization: { permission: report.resolve, rules: "Sem a permissão no módulo do recurso responde 404. Autor de qualquer versão do recurso e quem avisou recebem 403. Não altera o conteúdo." }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReportResolutionRequest' } } } }
+      responses:
+        '200': { description: Aviso encerrado., content: { application/json: { schema: { $ref: '#/components/schemas/ReportResponse' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -703,6 +758,10 @@ components:
       description: Apelação criada.
       headers: { Location: { $ref: '#/components/headers/Location' } }
       content: { application/json: { schema: { $ref: '#/components/schemas/AppealResponse' } } }
+    ReportCreated:
+      description: Aviso registrado.
+      headers: { Location: { $ref: '#/components/headers/Location' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/ReportResponse' } } }
     AvailabilityChanged: { description: Disponibilidade atual., content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityResponse' } } } }
     SessionTokens: { description: Tokens para o BFF., content: { application/json: { schema: { $ref: '#/components/schemas/SessionTokens' } } } }
     SessionResult:
@@ -1029,6 +1088,44 @@ components:
         status: { type: string, enum: [Pending, Accepted, Denied] }
         justification: { type: string }
         createdAt: { $ref: '#/components/schemas/Timestamp' }
+    ReportReason: { type: string, enum: [Incorrect, Outdated, SourceProblem, Other] }
+    ReportRequest:
+      type: object
+      additionalProperties: false
+      required: [reason, comment]
+      properties:
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        comment: { type: string, minLength: 1, maxLength: 1000 }
+    ReportResolutionRequest:
+      type: object
+      additionalProperties: false
+      required: [resolution]
+      properties:
+        resolution: { type: string, enum: [Resolved, Dismissed] }
+        note: { type: [string, 'null'], maxLength: 2000 }
+    ReportResponse:
+      type: object
+      required: [reportId, resourceId, versionNumber, reason, comment, status, createdAt]
+      properties:
+        reportId: { type: string }
+        resourceId: { type: string }
+        versionNumber: { type: integer, format: int32, description: Versão publicada no momento do aviso. }
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        comment: { type: string }
+        status: { type: string, enum: [Open, Resolved, Dismissed] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    ReportQueueItem:
+      type: object
+      required: [reportId, resourceId, title, versionNumber, publishedVersionNumber, reason, comment, createdAt]
+      properties:
+        reportId: { type: string }
+        resourceId: { type: string }
+        title: { type: string, description: Título da versão avisada. }
+        versionNumber: { type: integer, format: int32, description: Versão publicada no momento do aviso. }
+        publishedVersionNumber: { type: integer, format: int32, description: Última versão publicada. }
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        comment: { type: string }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
     AvailabilityResponse:
       type: object
       required: [resourceId, availability, changedAt]
@@ -1060,6 +1157,10 @@ components:
       allOf:
         - { $ref: '#/components/schemas/PageInfo' }
         - { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AppealResponse' } } } }
+    ReportPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageInfo' }
+        - { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ReportQueueItem' } } } }
     CategoryPage:
       allOf:
         - { $ref: '#/components/schemas/PageInfo' }

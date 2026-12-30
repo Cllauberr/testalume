@@ -249,6 +249,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/resources/{resourceId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceId: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Avisar conteúdo incorreto ou desatualizado
+         * @description Vale para o recurso público e guarda a versão publicada no momento. O segundo aviso aberto da mesma conta no recurso responde 409.
+         *     Cada conta envia até 10 avisos em 24 horas, encerrados ou não; o seguinte responde 429, com o tempo de espera em `Retry-After`.
+         *     A identidade de quem avisa não aparece em nenhuma resposta.
+         */
+        post: operations["reportResource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar avisos abertos no escopo, do mais antigo ao mais novo */
+        get: operations["listReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/reports/{reportId}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Encerrar aviso */
+        post: operations["resolveReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/moderation/appeals": {
         parameters: {
             query?: never;
@@ -883,6 +943,50 @@ export interface components {
             justification: string;
             createdAt: components["schemas"]["Timestamp"];
         };
+        /** @enum {string} */
+        ReportReason: "Incorrect" | "Outdated" | "SourceProblem" | "Other";
+        ReportRequest: {
+            reason: components["schemas"]["ReportReason"];
+            comment: string;
+        };
+        ReportResolutionRequest: {
+            /** @enum {string} */
+            resolution: "Resolved" | "Dismissed";
+            note?: string | null;
+        };
+        ReportResponse: {
+            reportId: string;
+            resourceId: string;
+            /**
+             * Format: int32
+             * @description Versão publicada no momento do aviso.
+             */
+            versionNumber: number;
+            reason: components["schemas"]["ReportReason"];
+            comment: string;
+            /** @enum {string} */
+            status: "Open" | "Resolved" | "Dismissed";
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        ReportQueueItem: {
+            reportId: string;
+            resourceId: string;
+            /** @description Título da versão avisada. */
+            title: string;
+            /**
+             * Format: int32
+             * @description Versão publicada no momento do aviso.
+             */
+            versionNumber: number;
+            /**
+             * Format: int32
+             * @description Última versão publicada.
+             */
+            publishedVersionNumber: number;
+            reason: components["schemas"]["ReportReason"];
+            comment: string;
+            createdAt: components["schemas"]["Timestamp"];
+        };
         AvailabilityResponse: {
             resourceId: string;
             availability: components["schemas"]["Availability"];
@@ -906,6 +1010,9 @@ export interface components {
         };
         AppealPage: components["schemas"]["PageInfo"] & {
             items: components["schemas"]["AppealResponse"][];
+        };
+        ReportPage: components["schemas"]["PageInfo"] & {
+            items: components["schemas"]["ReportQueueItem"][];
         };
         CategoryPage: components["schemas"]["PageInfo"] & {
             items: components["schemas"]["CategoryItem"][];
@@ -1096,6 +1203,16 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AppealResponse"];
+            };
+        };
+        /** @description Aviso registrado. */
+        ReportCreated: {
+            headers: {
+                Location: components["headers"]["Location"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ReportResponse"];
             };
         };
         /** @description Disponibilidade atual. */
@@ -1539,6 +1656,86 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["AppealCreated"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    reportResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceId: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            201: components["responses"]["ReportCreated"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listReports: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                pageSize?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Avisos abertos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    resolveReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportResolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description Aviso encerrado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponse"];
+                };
+            };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
